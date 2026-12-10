@@ -1,6 +1,9 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Stone Scope · Mind Planet</title><meta name="description" content="Stone Scope, herramienta de lectura para explorar y realzar fotos de arte rupestre. Todo se procesa en tu navegador; la foto no se sube a ningún servidor."><style>[hidden]{display:none!important}</style>
 
+<meta name="author" content="Mind Planet">
+<meta name="copyright" content="© 2026 Mind Planet. Todos los derechos reservados.">
+<!-- Stone Scope · © 2026 Mind Planet. Todos los derechos reservados. Herramienta desarrollada para y propiedad de Mind Planet. -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;900&display=swap">
 <style>
@@ -173,6 +176,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
   #wave{height:110px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+.foot .cr{margin:4px 0 0;opacity:.85}
 </style>
 </head><body>
 
@@ -200,12 +204,13 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 <div class="app" id="app" data-tab="tech">
   <header class="head">
     <div class="brand"><div class="mark" aria-hidden="true">M</div><div class="bn"><b>MIND PLANET</b><span>WILD ONES</span></div></div>
-    <div class="ttl"><small class="mb">MIND PLANET | WILD ONES</small><h1>Stone Scope</h1><p>Exploración y realce de arte rupestre</p></div>
+    <div class="ttl"><small class="mb">MIND PLANET</small><h1>Stone Scope</h1><p>Exploración y realce de arte rupestre</p></div>
     <div class="hbtns">
       <div class="seg" role="group" aria-label="Tema de color">
         <button type="button" id="thLight" aria-label="Tema claro" aria-pressed="false"><svg class="ic"><use href="#i-sun"/></svg></button>
         <button type="button" id="thDark" aria-label="Tema oscuro" aria-pressed="true"><svg class="ic"><use href="#i-moon"/></svg></button>
       </div>
+      <button type="button" class="pill-btn" id="fsApp" aria-pressed="false" aria-label="Pantalla completa" title="Pantalla completa"><svg class="ic"><use href="#i-full"/></svg><span>Pantalla completa</span></button>
       <button type="button" class="pill-btn" id="helpBtn"><svg class="ic"><use href="#i-help"/></svg><span>Ayuda</span></button>
     </div>
   </header>
@@ -319,7 +324,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
     <p id="msg" role="status"></p>
   </section>
 
-  <footer class="foot"><p>Herramienta de lectura, no un registro documental. La foto no se sube a ningún servidor: guarda siempre la original al lado.</p></footer>
+  <footer class="foot"><p>Herramienta de lectura, no un registro documental. La foto no se sube a ningún servidor: guarda siempre la original al lado.</p><p class="cr">© 2026 Mind Planet. Todos los derechos reservados. Stone Scope es una herramienta de Mind Planet.</p></footer>
 </div>
 
 <dialog id="help" aria-labelledby="helpT">
@@ -362,6 +367,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
     <h3>Método</h3>
     <p>Decorrelation stretch (Gillespie, Kahle y Walker, 1986): se calcula la media y la covarianza de los colores, se diagonaliza la covariancia, se igualan las varianzas de los ejes y se vuelve al espacio original. DStretch, de Jon Harman, se basa en el mismo principio. Esta es una implementación propia y no usa el código ni las matrices de DStretch, así que los resultados se parecen pero no son idénticos.</p>
     <p class="m">Las sugerencias de exploración (por ejemplo, qué espacio probar) no son una identificación de pigmentos. Herramienta de lectura, no un registro documental.</p>
+    <p class="m">© 2026 Mind Planet. Todos los derechos reservados. Stone Scope, su diseño, su interfaz y su código son propiedad de Mind Planet. El decorrelation stretch es una técnica publicada (Gillespie, Kahle y Walker, 1986); esta es una implementación propia.</p>
     <h3>Privacidad</h3>
     <p>Todo se calcula en tu navegador. La foto no se envía a ningún servidor. Si cargas una foto muy grande, se reduce a 1.600 px por el lado mayor para ir fluida; la original no se modifica.</p>
   </div>
@@ -904,7 +910,14 @@ $("full").onclick=function(){
   else if(stage.requestFullscreen){stage.requestFullscreen().catch(function(){$("msg").textContent="Este entorno no permite la pantalla completa."})}
   else $("msg").textContent="Este entorno no permite la pantalla completa.";
 };
-document.addEventListener("fullscreenchange",function(){setTimeout(fit,60)});
+$("fsApp").onclick=function(){
+  var de=document.documentElement,fs=document.fullscreenElement||document.webkitFullscreenElement;
+  if(fs){(document.exitFullscreen||document.webkitExitFullscreen).call(document);return}
+  var rq=de.requestFullscreen||de.webkitRequestFullscreen;
+  if(!rq){$("msg").textContent="Este navegador no permite la pantalla completa. En iPhone: Compartir > Añadir a pantalla de inicio.";return}
+  try{var r=rq.call(de);if(r&&r.catch)r.catch(function(){$("msg").textContent="Este entorno no permite la pantalla completa."})}catch(e){$("msg").textContent="Este entorno no permite la pantalla completa."}
+};
+document.addEventListener("fullscreenchange",function(){var on=!!document.fullscreenElement;$("fsApp").setAttribute("aria-pressed",on);$("fsApp").querySelector("span").textContent=on?"Salir de pantalla completa":"Pantalla completa";$("fsApp").setAttribute("aria-label",on?"Salir de pantalla completa":"Pantalla completa");setTimeout(fit,60)});
 if(window.ResizeObserver){new ResizeObserver(function(){if(!px)return;if(userZoomed)apply();else fit()}).observe(stage)}else window.addEventListener("resize",function(){if(px)fit()});
 ["dragenter","dragover"].forEach(function(t){stage.addEventListener(t,function(e){e.preventDefault();stage.classList.add("over")})});
 ["dragleave","drop"].forEach(function(t){stage.addEventListener(t,function(e){e.preventDefault();stage.classList.remove("over")})});
@@ -1114,11 +1127,14 @@ hd.addEventListener("click",function(e){if(e.target===hd)hd.close()});
 $("save").onclick=async function(){
   if(!px)return;
   var cv=document.createElement("canvas"),bar=$("mark").checked?Math.max(28,Math.round(H*0.045)):0;
-  cv.width=W;cv.height=H+bar;var g=cv.getContext("2d");g.drawImage(cOut,0,0);
+  var barH=bar?Math.round(bar*1.75):0;cv.width=W;cv.height=H+barH;var g=cv.getContext("2d");g.drawImage(cOut,0,0);
   var md=cur(),vw=VIEWS.filter(function(x){return x.id===st.view})[0];
   if(bar){
-    g.fillStyle="#0b0b0b";g.fillRect(0,H,W,bar);g.fillStyle="#f1f1ef";g.font="600 "+Math.round(bar*0.42)+"px "+FONT;g.textBaseline="middle";
-    g.fillText("IMAGEN REALZADA · "+md.name+(md.kind?" · experimental":" · "+vw.name+(st.view==="c"?" · θ "+Math.round(st.hue)+"°":"")+" · intensidad "+st.alpha.toFixed(2)),Math.round(bar*0.4),H+bar/2);
+    g.fillStyle="#0b0b0b";g.fillRect(0,H,W,barH);g.fillStyle="#f1f1ef";g.font="600 "+Math.round(bar*0.42)+"px "+FONT;g.textBaseline="middle";
+    var lbl="IMAGEN REALZADA · "+md.name+(md.kind?" · experimental":" · "+vw.name+(st.view==="c"?" · θ "+Math.round(st.hue)+"°":"")+" · intensidad "+st.alpha.toFixed(2));
+    g.fillText(lbl,Math.round(bar*0.4),H+bar*0.5);
+    g.fillStyle="#a9adb3";g.font="600 "+Math.round(bar*0.32)+"px "+FONT;
+    g.fillText("STONE SCOPE · © 2026 MIND PLANET",Math.round(bar*0.4),H+bar*1.27);
   }
   var blob=await new Promise(function(res){cv.toBlob(res,"image/png")});
   var fn="realzada_"+name+"_"+md.id+(md.kind?"":"_"+(st.view==="c"?Math.round(st.hue):"pc"+(parseInt(st.view,10)+1)))+".png";
