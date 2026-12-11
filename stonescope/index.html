@@ -227,6 +227,10 @@ body.vfull{overflow:hidden}
 #fsAng input[type=range]:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
 #fsAng.off{opacity:.4}
 .viewer.vfull #fsAng,.viewer:fullscreen #fsAng,.viewer:-webkit-full-screen #fsAng{display:flex}
+/* sin selección ni menú de copiar */
+html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input[type=number]{-webkit-user-select:text;user-select:text}
+img,canvas,svg{-webkit-user-drag:none;user-drag:none}
 </style>
 </head><body>
 
@@ -1732,6 +1736,18 @@ buildTechs();buildSliders();buildViews();fillPresets();buildX();sync();
   im.onerror=function(){setImage(makeSample(),"ejemplo",true)};
   im.src=SAMPLE_URI;
 })();
+})();
+</script>
+<script>
+/* Sin copiar, cortar, pegar, arrastrar texto ni menú contextual. Es una barrera de uso: no impide capturas de pantalla ni ver el código. */
+(function(){
+  function stop(e){e.preventDefault()}
+  ["copy","cut","paste","dragstart","contextmenu"].forEach(function(t){document.addEventListener(t,stop,true)});
+  document.addEventListener("selectstart",function(e){var t=e.target&&e.target.nodeType===1?e.target:e.target&&e.target.parentElement;if(!(t&&t.tagName==="INPUT"))e.preventDefault()},true);
+  document.addEventListener("keydown",function(e){
+    if((e.ctrlKey||e.metaKey)&&!e.altKey){var k=(e.key||"").toLowerCase();if(k==="c"||k==="x"||k==="v"||k==="a"||k==="insert")e.preventDefault()}
+    if(e.shiftKey&&e.key==="Insert")e.preventDefault();
+  },true);
 })();
 </script>
 
