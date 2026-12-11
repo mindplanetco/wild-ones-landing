@@ -426,7 +426,7 @@ var SL=[
 /* ---------- estado de la imagen ---------- */
 var W=0,H=0,N=0,OW=0,OH=0,px=null,cache={},stats=null,sample=null,name="ejemplo",isSample=true;
 var cOrig=$("cOrig"),cOut=$("cOut"),gO=cOrig.getContext("2d",{willReadFrequently:true}),gU=cOut.getContext("2d");
-var histPrev=false,outImg=null,pending=false,lastMs=0,statIdx=null,defIdx=null,selRect=null,histMode="a",rgbHist=null,userZoomed=false;
+var histPrev=false,outImg=null,pending=false,lastMs=0,statIdx=null,defIdx=null,selRect=null,histMode="r",rgbHist=null,userZoomed=false;
 function cur(){var t=TECHS[st.tech];for(var i=0;i<t.presets.length;i++)if(t.presets[i].id===st.preset)return t.presets[i];return t.presets[0]}
 
 /* ---------- color ---------- */
