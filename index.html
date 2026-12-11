@@ -739,6 +739,30 @@
     display:block;
     margin-bottom:2px;
   }
+  .group-band{
+    padding:28px 0 4px;
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:18px 36px;
+    border-bottom:1px solid var(--line-soft);
+    padding-bottom:28px;
+  }
+  .group-label{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    font-family:var(--mono);
+    font-size:11px;
+    letter-spacing:0.22em;
+    text-transform:uppercase;
+    color:var(--text-mute);
+  }
+  .group-label img{height:12px;width:auto;opacity:.6;}
+  .group-logos{display:flex;flex-wrap:wrap;align-items:center;gap:18px 28px;}
+  .group-logos a,.group-logos span{display:inline-flex;align-items:center;}
+  .group-logos img{width:auto;object-fit:contain;opacity:.85;transition:opacity .2s;}
+  .group-logos a:hover img{opacity:1;}
   .foot-bottom{
     padding-top:24px;
     display:flex;
@@ -1044,6 +1068,14 @@
             <span class="label">Blog</span>
             <a href="https://www.mauriciocandela.net/blog/tolima" target="_blank" rel="noopener">Tolima, corazón de los Andes</a>
           </div>
+        </div>
+      </div>
+      <div class="group-band">
+        <div class="group-label"><img src="grupo/mindplanet-wordmark.png" alt="Mind Planet"><span>Group</span></div>
+        <div class="group-logos">
+          <a href="https://mindplanet.co/" aria-label="Wild Ones"><img src="grupo/wildones-tag.png" alt="Wild Ones" style="height:36px"></a>
+          <span aria-label="Loud Ones"><img src="grupo/loudones-tag.png" alt="Loud Ones" style="height:36px"></span>
+          <a href="https://oo.mindplanet.co/" aria-label="Origin Ones"><img src="grupo/originones.png" alt="Origin Ones" style="height:30px"></a>
         </div>
       </div>
       <div class="foot-bottom">
