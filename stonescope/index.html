@@ -177,6 +177,10 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 .foot .cr{margin:4px 0 0;opacity:.85}
+.viewer.vfull,.viewer:fullscreen,.viewer:-webkit-full-screen{border-radius:0;border:0}
+.viewer.vfull{position:fixed;inset:0;z-index:60;width:100%;height:100vh;height:100dvh;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);background:var(--card)}
+.viewer.vfull #stage,.viewer:fullscreen #stage,.viewer:-webkit-full-screen #stage{flex:1;height:auto;min-height:0}
+body.vfull{overflow:hidden}
 </style>
 </head><body>
 
@@ -905,19 +909,41 @@ stage.addEventListener("keydown",function(e){
 $("zin").onclick=function(){var r=stage.getBoundingClientRect();zoomAt(1.4,r.width/2,r.height/2)};
 $("zout").onclick=function(){var r=stage.getBoundingClientRect();zoomAt(1/1.4,r.width/2,r.height/2)};
 $("zfit").onclick=fit;
-$("full").onclick=function(){
-  if(document.fullscreenElement){document.exitFullscreen()}
-  else if(stage.requestFullscreen){stage.requestFullscreen().catch(function(){$("msg").textContent="Este entorno no permite la pantalla completa."})}
-  else $("msg").textContent="Este entorno no permite la pantalla completa.";
-};
+var vFull=false,viewerEl=document.querySelector(".viewer");
+function nativeFS(){return document.fullscreenElement||document.webkitFullscreenElement}
+function exitNative(){(document.exitFullscreen||document.webkitExitFullscreen).call(document)}
+function refitSoon(){setTimeout(function(){if(!px)return;if(userZoomed)apply();else fit()},80)}
+/* respaldo: el visor ocupa toda la ventana (iPhone y otros navegadores sin API de pantalla completa) */
+function setVFull(on){
+  vFull=on;viewerEl.classList.toggle("vfull",on);document.body.classList.toggle("vfull",on);
+  $("full").setAttribute("aria-pressed",on);$("full").setAttribute("aria-label",on?"Salir de pantalla completa":"Pantalla completa");
+  refitSoon();
+}
+function viewerFull(){
+  if(vFull){setVFull(false);return}
+  if(nativeFS()){exitNative();return}
+  var rq=viewerEl.requestFullscreen||viewerEl.webkitRequestFullscreen;
+  if(!rq){setVFull(true);return}
+  try{var r=rq.call(viewerEl);if(r&&r.catch)r.catch(function(){setVFull(true)})}catch(e){setVFull(true)}
+}
+$("full").onclick=viewerFull;
 $("fsApp").onclick=function(){
-  var de=document.documentElement,fs=document.fullscreenElement||document.webkitFullscreenElement;
-  if(fs){(document.exitFullscreen||document.webkitExitFullscreen).call(document);return}
-  var rq=de.requestFullscreen||de.webkitRequestFullscreen;
-  if(!rq){$("msg").textContent="Este navegador no permite la pantalla completa. En iPhone: Compartir > Añadir a pantalla de inicio.";return}
-  try{var r=rq.call(de);if(r&&r.catch)r.catch(function(){$("msg").textContent="Este entorno no permite la pantalla completa."})}catch(e){$("msg").textContent="Este entorno no permite la pantalla completa."}
+  if(vFull){setVFull(false);return}
+  if(nativeFS()){exitNative();return}
+  var de=document.documentElement,rq=de.requestFullscreen||de.webkitRequestFullscreen;
+  if(!rq){setVFull(true);return}
+  try{var r=rq.call(de);if(r&&r.catch)r.catch(function(){setVFull(true)})}catch(e){setVFull(true)}
 };
-document.addEventListener("fullscreenchange",function(){var on=!!document.fullscreenElement;$("fsApp").setAttribute("aria-pressed",on);$("fsApp").querySelector("span").textContent=on?"Salir de pantalla completa":"Pantalla completa";$("fsApp").setAttribute("aria-label",on?"Salir de pantalla completa":"Pantalla completa");setTimeout(fit,60)});
+function onFSChange(){
+  var on=!!nativeFS(),b=$("fsApp");
+  b.setAttribute("aria-pressed",on);b.querySelector("span").textContent=on?"Salir de pantalla completa":"Pantalla completa";
+  b.setAttribute("aria-label",on?"Salir de pantalla completa":"Pantalla completa");
+  $("full").setAttribute("aria-pressed",on);
+  setTimeout(fit,80);
+}
+document.addEventListener("fullscreenchange",onFSChange);
+document.addEventListener("webkitfullscreenchange",onFSChange);
+document.addEventListener("keydown",function(e){if(e.key==="Escape"&&vFull)setVFull(false)});
 if(window.ResizeObserver){new ResizeObserver(function(){if(!px)return;if(userZoomed)apply();else fit()}).observe(stage)}else window.addEventListener("resize",function(){if(px)fit()});
 ["dragenter","dragover"].forEach(function(t){stage.addEventListener(t,function(e){e.preventDefault();stage.classList.add("over")})});
 ["dragleave","drop"].forEach(function(t){stage.addEventListener(t,function(e){e.preventDefault();stage.classList.remove("over")})});
@@ -950,18 +976,20 @@ $("selAll").onclick=function(){clearZone();schedule(true)};
 
 /* ---------- comparar (cortina) ---------- */
 function updateSplit(){
-  var p=st.cmp/100,cu=$("curtain");
-  cOut.style.clipPath=st.cmpOn?"inset(0 0 0 "+(p*100)+"%)":"none";
-  $("tagL").hidden=!st.cmpOn||p<=0.06;$("tagR").hidden=st.cmpOn&&p>=0.94;
+  var cu=$("curtain"),sw=stage.clientWidth||1,sx=st.cmp/100*sw,local=0;
+  /* la cortina vive en coordenadas de pantalla: no se mueve con el zoom ni con el desplazamiento */
+  if(W&&view.s>0)local=Math.max(0,Math.min(100,(sx-view.x)/(W*view.s)*100));
+  cOut.style.clipPath=st.cmpOn?"inset(0 0 0 "+local+"%)":"none";
+  $("tagL").hidden=!st.cmpOn||st.cmp<=6;$("tagR").hidden=st.cmpOn&&st.cmp>=94;
   cu.hidden=!st.cmpOn;
   $("cmpBtn").setAttribute("aria-pressed",st.cmpOn);
-  if(st.cmpOn){cu.style.left=(view.x+W*view.s*p)+"px";$("chandle").setAttribute("aria-valuenow",Math.round(st.cmp))}
+  if(st.cmpOn){cu.style.left=sx+"px";$("chandle").setAttribute("aria-valuenow",Math.round(st.cmp))}
 }
 function toggleCmp(){st.cmpOn=!st.cmpOn;updateSplit()}
 $("cmpBtn").onclick=toggleCmp;
 (function(){
   var hd=$("chandle"),on=false;
-  function set(e){var r=stage.getBoundingClientRect(),p=(e.clientX-r.left-view.x)/(W*view.s);st.cmp=Math.max(0,Math.min(100,p*100));updateSplit()}
+  function set(e){var r=stage.getBoundingClientRect(),p=(e.clientX-r.left)/r.width;st.cmp=Math.max(0,Math.min(100,p*100));updateSplit()}
   hd.addEventListener("pointerdown",function(e){on=true;hd.setPointerCapture(e.pointerId);e.stopPropagation();set(e)});
   hd.addEventListener("pointermove",function(e){if(on)set(e)});
   hd.addEventListener("pointerup",function(){on=false});hd.addEventListener("pointercancel",function(){on=false});
