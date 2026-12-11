@@ -352,16 +352,16 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
     <h3>Matriz de tecnologías</h3>
     <table>
       <tr><th>Tecnología</th><th>Opción</th><th>Espacio</th><th>Estado</th></tr>
-      <tr><td>Color Enhancement (decorrelation stretch)</td><td>Color · RGB</td><td>RGB</td><td>Implementado</td></tr>
-      <tr><td></td><td>Color · YCbCr</td><td>YCbCr (BT.601), retorno lineal a RGB</td><td>Implementado</td></tr>
-      <tr><td></td><td>Color · YCbCr falso color</td><td>YCbCr (BT.601)</td><td>Implementado</td></tr>
-      <tr><td></td><td>Color · CIE L*a*b* falso color</td><td>CIE L*a*b* (D65)</td><td>Implementado</td></tr>
+      <tr><td>Chromatic Separation (decorrelation stretch)</td><td>Chroma · RGB</td><td>RGB</td><td>Implementado</td></tr>
+      <tr><td></td><td>Chroma · YCbCr</td><td>YCbCr (BT.601), retorno lineal a RGB</td><td>Implementado</td></tr>
+      <tr><td></td><td>Chroma · YCbCr falso color</td><td>YCbCr (BT.601)</td><td>Implementado</td></tr>
+      <tr><td></td><td>Chroma · CIE L*a*b* falso color</td><td>CIE L*a*b* (D65)</td><td>Implementado</td></tr>
       <tr><td>Experimental</td><td>Relieve aparente</td><td>L* como altura, luz rasante simulada</td><td>Experimental: no mide relieve real</td></tr>
       <tr><td></td><td>Anomalía cromática</td><td>CIE L*a*b*, distancia de Mahalanobis</td><td>Experimental: usa la zona de referencia</td></tr>
       <tr><td></td><td>Separación por grupos</td><td>CIE L*a*b*, k-means</td><td>Experimental: los grupos no son pigmentos identificados</td></tr>
       <tr><td></td><td>Contraste local extremo</td><td>RGB normalizado por entorno</td><td>Experimental: puede crear halos y colores falsos</td></tr>
-      <tr><td></td><td>Color por correlación · RGB</td><td>RGB, matriz de correlación</td><td>Experimental, sin validar en arte rupestre</td></tr>
-      <tr><td></td><td>Color por correlación · L*a*b*</td><td>CIE L*a*b*, matriz de correlación</td><td>Experimental, sin validar en arte rupestre</td></tr>
+      <tr><td></td><td>Chroma por correlación · RGB</td><td>RGB, matriz de correlación</td><td>Experimental, sin validar en arte rupestre</td></tr>
+      <tr><td></td><td>Chroma por correlación · L*a*b*</td><td>CIE L*a*b*, matriz de correlación</td><td>Experimental, sin validar en arte rupestre</td></tr>
     </table>
     <p class="m">No incluidos: los presets propietarios de DStretch (YDS, YBK, LRE y otros), cuyas matrices no están publicadas, y L-DCS. No se simulan.</p>
     <h3>Método</h3>
@@ -381,11 +381,11 @@ var $=function(id){return document.getElementById(id)};
 
 /* ---------- catálogo de tecnologías ---------- */
 var TECHS={
-  dcs:{name:"Color Enhancement",short:"Mind Planet",icon:"i-cube",available:true,status:"Implementado",presets:[
-    {id:"rgb",name:"Color · RGB",space:"rgb",pseudo:true,corr:false,hint:"Decorrelation stretch sobre las bandas R, G y B, con rotación cromática alrededor del eje acromático (1,1,1)."},
-    {id:"yuvc",name:"Color · YCbCr",space:"yuv",pseudo:false,corr:false,hint:"Decorrelation stretch en el espacio luma-crominancia (YCbCr, BT.601) y retorno lineal a RGB. Conserva colores verosímiles."},
-    {id:"yuvp",name:"Color · YCbCr falso color",space:"yuv",pseudo:true,corr:false,hint:"Los tres ejes decorrelacionados (Y, Cb, Cr) se asignan directamente a R, G y B. Separa mejor óxidos rojos y amarillos."},
-    {id:"lab",name:"Color · CIE L*a*b* falso color",space:"lab",pseudo:true,corr:false,hint:"Decorrelation stretch en el espacio perceptual CIE L*a*b* (a*: verde–rojo, b*: azul–amarillo), mostrado en falso color. Útil para ocres y óxidos de hierro."}]},
+  dcs:{name:"Chromatic Separation",short:"Mind Planet",icon:"i-cube",available:true,status:"Implementado",presets:[
+    {id:"rgb",name:"Chroma · RGB",space:"rgb",pseudo:true,corr:false,hint:"Separa los colores de la foto usando directamente el rojo, el verde y el azul. Es el punto de partida: tonos casi iguales de la roca pasan a verse como colores claramente distintos. Los colores son falsos, sirven para explorar y no son el color real del pigmento."},
+    {id:"yuvc",name:"Chroma · YCbCr",space:"yuv",pseudo:false,corr:false,hint:"Separa el color de la claridad antes de realzar. Los colores se mantienen parecidos a los reales, así que es la opción más suave y fácil de leer. Úsala cuando quieras ver el efecto sin que la imagen se vuelva muy llamativa."},
+    {id:"yuvp",name:"Chroma · YCbCr falso color",space:"yuv",pseudo:true,corr:false,hint:"Pinta la claridad y los dos ejes de color por separado, cada uno en un canal. Ayuda a distinguir rojos y amarillos de óxido, como ocres y hematita. Los colores son falsos."},
+    {id:"lab",name:"Chroma · CIE L*a*b* falso color",space:"lab",pseudo:true,corr:false,hint:"Usa una escala de color pensada para parecerse a cómo la vemos (de verde a rojo y de azul a amarillo). Es muy útil para ocres y óxidos de hierro. Los colores son falsos."}]},
   exp:{name:"Experimental",short:"Relieve, anomalía, grupos",icon:"i-flask",available:true,status:"Experimental",presets:[
     {id:"rel",kind:"rel",name:"Relieve aparente (luz rasante simulada)",space:"lab",spaceLabel:"Luminosidad L* tratada como altura",uses:{clip:true,tone:true},
      hint:"Simula una luz rasante sobre la luminosidad de la foto para resaltar surcos, grabados y textura. Es un relieve aparente: no mide altura real y las sombras de la foto también cuentan. Experimental.",
@@ -405,8 +405,8 @@ var TECHS={
      hint:"Normaliza cada canal por la media y la desviación de su entorno para exagerar el contraste local y compensar la luz desigual. Puede crear halos y colores falsos. Experimental.",
      params:[{label:"Radio del entorno",tech:"px",min:8,max:150,step:1,def:40,fmt:function(v){return Math.round(v)+" px"},hint:"Tamaño de la zona con la que se compara cada píxel. Más grande: detalles grandes."},
              {label:"Ganancia local",tech:"×",min:1,max:6,step:0.1,def:2.5,fmt:function(v){return v.toFixed(1)+"×"},hint:"Cuánto se exagera la diferencia con el entorno."}]},
-    {id:"xrgb",name:"Color por correlación · RGB",space:"rgb",pseudo:true,corr:true,hint:"Igual que Color · RGB, pero cada banda se normaliza por su desviación antes de decorrelacionar (matriz de correlación en lugar de covarianza). Sin validar sobre arte rupestre."},
-    {id:"xlab",name:"Color por correlación · L*a*b* falso color",space:"lab",pseudo:true,corr:true,hint:"Igual que Color · L*a*b*, pero con matriz de correlación en lugar de covarianza. Sin validar sobre arte rupestre."}]}
+    {id:"xrgb",name:"Chroma por correlación · RGB",space:"rgb",pseudo:true,corr:true,hint:"Igual que Chroma · RGB, pero antes iguala cuánto varía cada color. Da resultados más parejos cuando un solo color domina la foto. Experimental, sin validar sobre arte rupestre."},
+    {id:"xlab",name:"Chroma por correlación · L*a*b* falso color",space:"lab",pseudo:true,corr:true,hint:"Igual que Chroma · L*a*b*, pero antes iguala cuánto varía cada color. Da resultados más parejos cuando un solo color domina la foto. Experimental, sin validar sobre arte rupestre."}]}
 };
 var SPACE_NAME={rgb:"RGB",yuv:"YCbCr (BT.601)",lab:"CIE L*a*b* (D65)"};
 var VIEWS=[{id:"c",name:"Falso color"},{id:"0",name:"PC 1"},{id:"1",name:"PC 2"},{id:"2",name:"PC 3"}];
@@ -1047,7 +1047,7 @@ function sync(){
   var vn=$("viewNote");vn.hidden=!(pc||sp);
   vn.textContent=sp?"Este método experimental tiene su propia salida: la vista por componentes, θ, intensidad y croma no aplican.":"En las vistas de componente principal solo actúan contraste y brillo.";
   $("hue").value=st.hue;$("hue").disabled=hoff;$("hueNum").value=Math.round(st.hue*10)/10;$("hueNum").disabled=hoff;$("play").disabled=hoff;
-  $("hueHelp").textContent=sp?"La rueda cromática y θ solo aplican a Color Enhancement.":(pc?"El ángulo θ solo actúa en la vista de falso color.":"Girar θ cambia el eje de referencia y la separación de color que exploras.");
+  $("hueHelp").textContent=sp?"La rueda cromática y θ solo aplican a Chromatic Separation.":(pc?"El ángulo θ solo actúa en la vista de falso color.":"Girar θ cambia el eje de referencia y la separación de color que exploras.");
   $("dial").style.opacity=hoff?.45:1;
   if(sp&&histMode==="a"){histPrev=true;histMode="r"}else if(!sp&&histPrev){histMode="a";histPrev=false}
   $("hmA").disabled=sp;
