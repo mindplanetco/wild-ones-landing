@@ -31,6 +31,8 @@ button{cursor:pointer}
 .ttl p{margin:0;font-size:13px;color:var(--muted)}
 .ttl .mb{display:none;font-size:10px;letter-spacing:.1em;font-weight:700;color:var(--muted);white-space:nowrap}
 .hbtns{display:flex;gap:8px;align-items:center}
+#menuBtn,#menuBack{display:none}
+#menuBtn[aria-expanded="true"]{border-color:var(--accent);background:var(--panel)}
 .seg{display:inline-flex;background:var(--raise);border:1px solid var(--line);border-radius:999px;padding:3px}
 .seg button{border:0;background:transparent;border-radius:999px;width:40px;height:36px;display:flex;align-items:center;justify-content:center;color:var(--muted)}
 .seg button[aria-pressed="true"]{background:var(--panel);color:var(--fg);box-shadow:0 0 0 1px var(--line)}
@@ -153,14 +155,17 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 @media (max-width:1180px){.app{grid-template-columns:minmax(0,1fr) 360px}.analysis{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.analysis .info-card{grid-column:1/-1}.app{grid-template-rows:auto minmax(0,1fr) auto auto auto}}
 /* móvil */
 @media (max-width:900px){
-  .app{min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr) auto auto;grid-template-areas:"head" "viewer" "tabs" "drawer" "actions" "foot";gap:6px;padding-block:6px}
-  .head{gap:10px}
+  .app{min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr) auto;grid-template-areas:"head" "viewer" "tabs" "drawer" "foot";gap:6px;padding-block:6px}
+  .head{gap:8px}
+  .hbtns{gap:5px}
+  .hbtns .seg button{width:34px}
   .bn,.ttl p,.hbtns .pill-btn span{display:none}
   .ttl{text-align:left;display:flex;flex-direction:column;overflow:hidden}
   .ttl .mb{display:block}
-  .ttl h1{font-size:17px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .mark{width:34px;height:34px;font-size:19px}
-  .pill-btn{padding:0;width:40px;justify-content:center}
+  .ttl h1{font-size:15.5px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ttl .mb{font-size:9px;letter-spacing:.06em}
+  .mark{width:30px;height:30px;font-size:17px}
+  .pill-btn{padding:0;width:38px;height:38px;justify-content:center}
   .viewer{border-radius:10px}
   #stage{flex:none;height:34dvh;min-height:200px}
   .vbar{padding:2px 4px;gap:0;flex-wrap:nowrap}
@@ -180,14 +185,19 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
   .panel>*,.analysis>*{margin-bottom:8px}
   .analysis{display:block}
   .app[data-tab="tech"] [data-tab]:not([data-tab="tech"]),.app[data-tab="adj"] [data-tab]:not([data-tab="adj"]),.app[data-tab="ana"] [data-tab]:not([data-tab="ana"]){display:none}
-  .actions{display:grid;grid-template-columns:1fr 1fr;gap:6px 8px;padding:8px}
+  #menuBtn{display:inline-flex}
+  .actions{display:none}
+  body.menu-open #menuBack{display:block;position:fixed;inset:0;z-index:79;background:rgba(0,0,0,.45)}
+  body.menu-open .actions{display:grid;position:fixed;z-index:80;left:max(10px,env(safe-area-inset-left,0px));right:max(10px,env(safe-area-inset-right,0px));top:calc(env(safe-area-inset-top,0px) + 58px);grid-template-columns:1fr 1fr;gap:8px;padding:12px;max-height:calc(100dvh - env(safe-area-inset-top,0px) - 72px);overflow:auto;box-shadow:0 12px 40px rgba(0,0,0,.5)}
   .actions .btn{min-height:44px;font-size:14px;padding:0 8px}
   .actions .chk{grid-column:1/-1;font-size:12.5px;margin:0}
   #msg{display:none}
+  body.menu-open #msg{display:block;grid-column:1/-1}
   .foot{font-size:11px;line-height:1.3}
   #dial{width:112px;height:112px}
   #wave{height:110px}
 }
+@media (max-width:380px){#fsApp{display:none}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 .foot .cr{margin:4px 0 0;opacity:.85}
 .viewer.vfull,.viewer:fullscreen,.viewer:-webkit-full-screen{border-radius:0;border:0}
@@ -211,6 +221,7 @@ body.vfull{overflow:hidden}
 </head><body>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
 <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
 <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
 <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1.1.9-1.1 1.7M12 17v.01"/></symbol>
@@ -236,6 +247,7 @@ body.vfull{overflow:hidden}
     <div class="brand"><div class="mark" aria-hidden="true">M</div><div class="bn"><b>MIND PLANET</b><span>WILD ONES</span></div></div>
     <div class="ttl"><small class="mb">MIND PLANET</small><h1>Stone Scope</h1><p>Exploración y realce de arte rupestre</p></div>
     <div class="hbtns">
+      <button type="button" class="pill-btn" id="menuBtn" aria-expanded="false" aria-controls="actions" aria-label="Menú: guardar y restablecer" title="Guardar y restablecer"><svg class="ic"><use href="#i-menu"/></svg></button>
       <div class="seg" role="group" aria-label="Tema de color">
         <button type="button" id="thLight" aria-label="Tema claro" aria-pressed="false"><svg class="ic"><use href="#i-sun"/></svg></button>
         <button type="button" id="thDark" aria-label="Tema oscuro" aria-pressed="true"><svg class="ic"><use href="#i-moon"/></svg></button>
@@ -366,7 +378,8 @@ body.vfull{overflow:hidden}
     </section>
   </div>
 
-  <section class="actions card" aria-label="Acciones">
+  <div id="menuBack" aria-hidden="true"></div>
+  <section class="actions card" id="actions" aria-label="Acciones">
     <button type="button" class="btn p" id="save"><svg class="ic"><use href="#i-down"/></svg>Guardar PNG</button>
     <button type="button" class="btn o" id="saveHi" hidden><svg class="ic"><use href="#i-down"/></svg>Guardar 360 completa</button>
     <button type="button" class="btn o" id="saveView" hidden><svg class="ic"><use href="#i-down"/></svg>Guardar vista actual</button>
@@ -1554,6 +1567,17 @@ $("saveHi").onclick=async function(){
   }catch(e){msg.textContent="No pude procesar la 360 completa en este dispositivo ("+((e&&e.message)||"error")+"). Prueba «Guardar PNG» (tamaño de trabajo).";}
   btn.disabled=false;
 };
+
+/* ---------- menú de acciones (móvil) ---------- */
+function setMenu(on){
+  document.body.classList.toggle("menu-open",on);
+  $("menuBtn").setAttribute("aria-expanded",on);
+}
+$("menuBtn").onclick=function(){setMenu(!document.body.classList.contains("menu-open"))};
+$("menuBack").onclick=function(){setMenu(false)};
+$("resetAll").addEventListener("click",function(){setMenu(false)});
+document.addEventListener("keydown",function(e){if(e.key==="Escape"&&document.body.classList.contains("menu-open"))setMenu(false)});
+if(window.matchMedia){var mq=matchMedia("(max-width:900px)");var mqf=function(){if(!mq.matches)setMenu(false)};if(mq.addEventListener)mq.addEventListener("change",mqf);else if(mq.addListener)mq.addListener(mqf)}
 
 /* ---------- arranque ---------- */
 buildTechs();buildSliders();buildViews();fillPresets();buildX();sync();
