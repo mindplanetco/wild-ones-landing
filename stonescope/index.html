@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Stone Scope · Mind Planet</title><meta name="description" content="Stone Scope, herramienta de lectura para explorar y realzar fotos de arte rupestre. Todo se procesa en tu navegador; la foto no se sube a ningún servidor."><style>[hidden]{display:none!important}</style>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Stone Scope · Mind Planet</title><meta name="description" content="Stone Scope, herramienta de lectura para explorar y realzar fotos de arte rupestre. Todo se procesa en tu navegador; la foto no se sube a ningún servidor."><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0b0d11"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Stone Scope"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" type="image/png" href="icon-192.png"><style>[hidden]{display:none!important}</style>
 
 <meta name="author" content="Mind Planet">
 <meta name="copyright" content="© 2026 Mind Planet. Todos los derechos reservados.">
@@ -57,6 +57,14 @@ button{cursor:pointer}
 .vbar .sp{flex:1}
 .ib{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;min-width:40px;padding:0 12px;white-space:nowrap;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--fg);font-weight:600}
 .ib:hover{background:var(--raise)}
+#cam{position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none}
+.vl{display:flex;align-items:center;gap:2px}
+#camMsg{position:absolute;left:50%;top:52px;transform:translateX(-50%);max-width:88%;padding:8px 14px;border-radius:12px;background:rgba(10,12,16,.88);color:#fff;font-size:13px;font-weight:600;text-align:center;pointer-events:none;z-index:5}
+#camBar{flex-wrap:wrap!important;gap:6px!important}
+#camBar .ib{height:36px;border:1px solid var(--line);padding:0 12px}
+#camBar #camShot{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+#camBar #camFlip{padding:0 10px}
+#camBar .pi{display:inline!important}
 #sph{position:absolute;left:0;top:0;width:100%;height:100%;display:none;cursor:grab;touch-action:none}
 #sph.grab{cursor:grabbing}
 #stage.sph #sph{display:block}
@@ -175,7 +183,8 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
   .pbar .pi{display:none}
   .pbar{padding:4px 8px}
   .upl .tx{display:inline}
-  .upl{margin-right:auto}
+  .vl{margin-right:auto}
+  .upl{margin-right:0}
   .zl{display:none}
   .tabs{grid-area:tabs;display:flex;gap:4px;background:var(--raise);border-radius:10px;padding:3px}
   .tabs button{flex:1;height:38px;border:0;background:transparent;border-radius:8px;font-weight:600;color:var(--muted)}
@@ -197,6 +206,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
   #dial{width:112px;height:112px}
   #wave{height:110px}
 }
+@media (max-width:480px){#zin,#zout{display:none}}
 @media (max-width:380px){#fsApp{display:none}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 .foot .cr{margin:4px 0 0;opacity:.85}
@@ -230,6 +240,8 @@ body.vfull{overflow:hidden}
 <symbol id="i-fit" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1.5"/></symbol>
 <symbol id="i-full" viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></symbol>
 <symbol id="i-compare" viewBox="0 0 24 24"><rect x="3.5" y="5" width="7" height="14" rx="1"/><rect x="13.5" y="5" width="7" height="14" rx="1"/><path d="M12 3v18"/></symbol>
+<symbol id="i-cam" viewBox="0 0 24 24"><path d="M3 8h3.5L8 5.5h8L17.5 8H21v11H3z"/><circle cx="12" cy="13" r="3.6"/></symbol>
+<symbol id="i-flip" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3M20 4v4h-4M20 12a8 8 0 0 1-14 5.3M4 20v-4h4"/></symbol>
 <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></symbol>
 <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></symbol>
 <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v5h5"/></symbol>
@@ -270,11 +282,13 @@ body.vfull{overflow:hidden}
         <button type="button" class="fa-b" id="fsPlus" aria-label="Sumar 1 grado">+</button>
         <output id="fsNum" for="fsRange">0°</output>
       </div>
+      <div id="camMsg" hidden role="status"></div>
       <div id="busy" hidden role="status">Procesando…</div>
       <div id="drop">Suelta la foto aquí</div>
     </div>
     <div class="vbar">
-      <label class="ib upl" for="file" tabindex="0" id="fileLbl"><svg class="ic"><use href="#i-up"/></svg><span class="tx">Cargar foto</span></label>
+      <div class="vl"><label class="ib upl" for="file" tabindex="0" id="fileLbl"><svg class="ic"><use href="#i-up"/></svg><span class="tx">Cargar foto</span></label>
+      <button type="button" class="ib" id="camBtn" aria-pressed="false" aria-label="Cámara en vivo" title="Cámara en vivo" hidden><svg class="ic"><use href="#i-cam"/></svg><span class="tx">Cámara</span></button></div>
       <input id="file" type="file" accept="image/*">
       <span class="sp"></span>
       <button type="button" class="ib" id="zout" aria-label="Alejar"><svg class="ic"><use href="#i-minus"/></svg></button>
@@ -286,6 +300,14 @@ body.vfull{overflow:hidden}
       <button type="button" class="ib" id="full" aria-label="Pantalla completa"><svg class="ic"><use href="#i-full"/></svg></button>
     </div>
 
+  <div class="vbar pbar" id="camBar" hidden>
+      <button type="button" class="ib" id="camShot"><svg class="ic"><use href="#i-cam"/></svg>Capturar</button>
+      <button type="button" class="ib" id="camLock" aria-pressed="false" title="Mantiene fijos los ejes de color calculados en este momento, para que la imagen no parpadee al mover la cámara">Fijar análisis</button>
+      <button type="button" class="ib" id="camFlip" aria-label="Cambiar de cámara" title="Cambiar de cámara"><svg class="ic"><use href="#i-flip"/></svg></button>
+      <span class="sp"></span>
+      <span class="pi" id="camFps"></span>
+      <button type="button" class="ib" id="camClose">Cerrar</button>
+    </div>
   <div class="vbar pbar" id="pbar" hidden>
       <span class="pl">360°</span>
       <div class="vseg" role="group" aria-label="Tipo de vista">
@@ -378,6 +400,7 @@ body.vfull{overflow:hidden}
     </section>
   </div>
 
+  <video id="cam" playsinline muted autoplay aria-hidden="true" tabindex="-1"></video>
   <div id="menuBack" aria-hidden="true"></div>
   <section class="actions card" id="actions" aria-label="Acciones">
     <button type="button" class="btn p" id="save"><svg class="ic"><use href="#i-down"/></svg>Guardar PNG</button>
@@ -405,6 +428,10 @@ body.vfull{overflow:hidden}
     <h3>Fotos 360</h3>
     <p>Si cargas una foto panorámica 360 completa (formato equirrectangular, proporción 2:1, como la de una cámara Insta360 o Ricoh Theta), Stone Scope abre una <b>esfera navegable</b>: arrastra para girar, usa la rueda o el pellizco para acercar y, en el celular, activa el <b>giroscopio</b> para mirar moviendo el teléfono. La cortina compara original y resultado dentro de la esfera. Con <b>Plana</b> ves la foto entera, y ahí puedes elegir una zona de referencia.</p>
     <p>Para navegar con fluidez el realce se calcula sobre una versión de trabajo de hasta 3072 px de ancho. <b>Guardar 360 completa</b> aplica el mismo ajuste a la foto original en su resolución completa (con Chromatic Separation) y <b>Guardar vista actual</b> guarda lo que estás mirando. En la foto 360 guardada, la marca de «imagen realzada» va al pie (nadir) para no romper el formato.</p>
+    <h3>Cámara en vivo</h3>
+    <p>El botón <b>Cámara</b> abre la cámara de tu dispositivo y aplica el realce en tiempo real, con la cortina para comparar con lo que ve la cámara. Sirve para <b>explorar y encontrar dónde mirar</b>. Para analizar, usa <b>Capturar</b>: toma un cuadro con la mayor resolución disponible y lo abre como foto para trabajarla con todos los ajustes. <b>Fijar análisis</b> mantiene los ejes de color del momento y evita el parpadeo al mover la cámara. En vivo el rendimiento depende del dispositivo (verás los cuadros por segundo), y la cámara ajusta sola exposición y balance de color, así que un video en vivo no es una medición: guarda siempre una foto fija para el análisis. Los cuadros se procesan en tu dispositivo y no se envían a ningún servidor.</p>
+    <h3>Instalar como app</h3>
+    <p>En iPhone: abre esta página en Safari, toca Compartir y luego «Añadir a pantalla de inicio». En Android: menú del navegador y «Instalar app». En Mac: en Chrome, el ícono de instalar en la barra de direcciones; en Safari, Archivo y «Añadir al Dock». Una vez instalada abre en su propia ventana y también sin conexión.</p>
     <h3>Qué hace cada ajuste</h3>
     <table>
       <tr><th>Ajuste</th><th>Tipo</th><th>Qué hace</th></tr>
@@ -494,6 +521,7 @@ var SL=[
 var W=0,H=0,N=0,OW=0,OH=0,px=null,cache={},stats=null,sample=null,name="ejemplo",isSample=true;
 var cOrig=$("cOrig"),cOut=$("cOut"),gO=cOrig.getContext("2d",{willReadFrequently:true}),gU=cOut.getContext("2d");
 var pano={avail:false,mode:"sph",file:null,gyro:false,ori:null},sph={ok:false,tried:false,cam:{yaw:0,pitch:0,fov:80,vy:0,vp:0,off:0},dirty:[true,true],split:0},lastP=null,PWV=0;
+var live=false,liveTick=0;
 var histPrev=false,outImg=null,pending=false,lastMs=0,statIdx=null,defIdx=null,selRect=null,histMode="r",rgbHist=null,userZoomed=false;
 function cur(){var t=TECHS[st.tech];for(var i=0;i<t.presets.length;i++)if(t.presets[i].id===st.preset)return t.presets[i];return t.presets[0]}
 
@@ -633,8 +661,7 @@ function finish(out,t0){
   var hr=new Uint32Array(64),hg=new Uint32Array(64),hb=new Uint32Array(64);
   for(k=0;k<ns;k+=2){i=sample[k]*4;hr[od[i]>>2]++;hg[od[i+1]>>2]++;hb[od[i+2]>>2]++}
   rgbHist={r:hr,g:hg,b:hb};
-  drawScope();
-  updateInfo();
+  if(live){if(++liveTick%12===1)drawScope()}else{drawScope();updateInfo()}
   lastMs=performance.now()-t0;
 }
 function schedule(heavy){
@@ -1232,6 +1259,101 @@ $("vSph").onclick=function(){setPanoMode("sph")};
 $("vFlat").onclick=function(){setPanoMode("flat")};
 $("gyro").onclick=function(){setGyro(!pano.gyro)};
 
+
+/* ---------- cámara en vivo (todo se procesa en el dispositivo) ---------- */
+var cam={on:false,stream:null,v:$("cam"),face:"environment",lock:false,tok:0,busy:false,n:0,t0:0,vcb:0,LW:720};
+function camSupported(){return !!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)}
+function camToast(t,ms){var e=$("camMsg");clearTimeout(camToast.t);e.textContent=t||"";e.hidden=!t;if(t&&ms)camToast.t=setTimeout(function(){e.hidden=true},ms)}
+function camUI(){
+  $("camBtn").setAttribute("aria-pressed",cam.on);$("camBar").hidden=!cam.on;
+  $("camLock").setAttribute("aria-pressed",cam.lock);
+}
+function camErr(e){
+  var n=e&&e.name;
+  if(n==="NotAllowedError"||n==="SecurityError")return "Sin permiso para usar la cámara. Revisa los permisos del navegador, o abre Stone Scope directamente en mindplanet.co/stonescope/.";
+  if(n==="NotFoundError"||n==="OverconstrainedError")return "No encontré una cámara disponible en este dispositivo.";
+  if(n==="NotReadableError")return "La cámara está siendo usada por otra aplicación.";
+  return "No se pudo abrir la cámara"+(n?" ("+n+")":"")+".";
+}
+function camStopStream(){
+  cam.tok++;
+  var v=cam.v;
+  if(cam.vcb&&v.cancelVideoFrameCallback)try{v.cancelVideoFrameCallback(cam.vcb)}catch(e){}
+  cam.vcb=0;
+  if(cam.stream){cam.stream.getTracks().forEach(function(t){t.stop()});cam.stream=null}
+  try{v.pause()}catch(e){}v.srcObject=null;
+}
+function camStop(msg){
+  camStopStream();cam.on=false;live=false;cam.busy=false;
+  camUI();$("camFps").textContent="";
+  if(msg)camToast(msg,5000);else camToast("");
+  if(px){updateInfo();drawScope()}
+}
+async function camOpen(){
+  var tok=++cam.tok,stream;
+  camToast("Pidiendo acceso a la cámara…");
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:cam.face},width:{ideal:1280},height:{ideal:720}}});
+  }catch(e){camStop(camErr(e));return false}
+  if(tok!==cam.tok){stream.getTracks().forEach(function(t){t.stop()});return false}
+  cam.stream=stream;var v=cam.v;v.srcObject=stream;
+  try{await v.play()}catch(e){}
+  if(!v.videoWidth)await new Promise(function(r){var d=setTimeout(r,3000);v.onloadedmetadata=function(){clearTimeout(d);r()}});
+  if(tok!==cam.tok)return false;
+  var fw=v.videoWidth,fh=v.videoHeight;
+  if(!fw||!fh){camStop("La cámara no entregó imagen.");return false}
+  var sc=Math.min(1,cam.LW/Math.max(fw,fh)),tw=Math.round(fw*sc),th=Math.round(fh*sc),c=document.createElement("canvas");
+  c.width=tw;c.height=th;c.getContext("2d").drawImage(v,0,0,tw,th);
+  if(cur().kind)setTech("dcs");
+  setImage(c,"camara",false);
+  isSample=false;
+  cam.on=true;live=true;liveTick=0;cam.n=0;cam.t0=performance.now();
+  camUI();camToast("");
+  camNext(tok);
+  return true;
+}
+function camNext(tok){
+  var v=cam.v;
+  if(v.requestVideoFrameCallback)cam.vcb=v.requestVideoFrameCallback(function(){camTick(tok)});
+  else requestAnimationFrame(function(){camTick(tok)});
+}
+function camTick(tok){
+  if(!cam.on||tok!==cam.tok)return;
+  var v=cam.v;
+  if(!cam.busy&&v.readyState>=2){
+    cam.busy=true;
+    try{
+      gO.drawImage(v,0,0,W,H);px=gO.getImageData(0,0,W,H).data;
+      cache={};scopeCache={};if(!cam.lock)stats=null;
+      render();
+    }catch(e){}
+    cam.busy=false;cam.n++;
+    var dt=performance.now()-cam.t0;
+    if(dt>1000){$("camFps").textContent=(cam.n*1000/dt).toFixed(1)+" cuadros/s · "+W+"×"+H;cam.n=0;cam.t0=performance.now()}
+  }
+  camNext(tok);
+}
+function camShot(){
+  if(!cam.on)return;
+  var v=cam.v,fw=v.videoWidth,fh=v.videoHeight;
+  var c=document.createElement("canvas");c.width=fw;c.height=fh;c.getContext("2d").drawImage(v,0,0,fw,fh);
+  camStop();
+  var d=new Date(),z=function(n){return (n<10?"0":"")+n};
+  setImage(c,"camara_"+d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+"-"+z(d.getHours())+z(d.getMinutes())+z(d.getSeconds()),false);
+  $("msg").textContent="Cuadro capturado ("+fw+" × "+fh+"). Ya puedes ajustarlo y guardarlo.";
+}
+$("camBtn").onclick=function(){if(cam.on)camStop();else camOpen()};
+$("camClose").onclick=function(){camStop()};
+$("camShot").onclick=camShot;
+$("camLock").onclick=function(){cam.lock=!cam.lock;camUI();if(!cam.lock)stats=null};
+$("camFlip").onclick=async function(){
+  cam.face=cam.face==="environment"?"user":"environment";
+  if(!cam.on)return;
+  camStopStream();cam.on=false;live=false;await camOpen();
+};
+document.addEventListener("visibilitychange",function(){if(document.hidden&&cam.on)camStop("Cámara pausada al salir de la pestaña.")});
+if(camSupported())$("camBtn").hidden=false;
+
 /* ---------- zona de referencia ---------- */
 var selMode=false,selDrag=null;
 function toImg(e){var r=stage.getBoundingClientRect();return {x:Math.max(0,Math.min(W,(e.clientX-r.left-view.x)/view.s)),y:Math.max(0,Math.min(H,(e.clientY-r.top-view.y)/view.s))}}
@@ -1589,4 +1711,4 @@ buildTechs();buildSliders();buildViews();fillPresets();buildX();sync();
 })();
 </script>
 
-</body></html>
+<script>if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost")){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js",{scope:"./"}).catch(function(){})})}</script></body></html>
