@@ -382,7 +382,7 @@ body.vfull{overflow:hidden}
         <p class="rh" style="margin-top:6px" id="hueHelp"></p>
       </div>
       <div class="card" data-tab="ana">
-        <h3><span id="histT">Histograma</span><span class="hmodes" role="group" aria-label="Tipo de histograma"><button type="button" id="hmA" aria-pressed="true">Ángulos</button><button type="button" id="hmR" aria-pressed="false">RGB</button></span></h3>
+        <h3><span id="histT">Histograma</span><span class="hmodes" role="group" aria-label="Tipo de histograma"><button type="button" id="hmA" aria-pressed="true">Ángulos</button><button type="button" id="hmR" aria-pressed="false">RGB</button><button type="button" id="hmW" aria-pressed="false">Onda</button></span></h3>
         <canvas id="wave" width="720" height="224" aria-label="Histograma"></canvas>
         <div class="hcap" id="hcap"><span>−180°</span><span>eje de referencia θ = 0°</span><span>+180°</span></div>
       </div>
@@ -661,7 +661,7 @@ function finish(out,t0){
   var hr=new Uint32Array(64),hg=new Uint32Array(64),hb=new Uint32Array(64);
   for(k=0;k<ns;k+=2){i=sample[k]*4;hr[od[i]>>2]++;hg[od[i+1]>>2]++;hb[od[i+2]>>2]++}
   rgbHist={r:hr,g:hg,b:hb};
-  if(live){if(++liveTick%12===1)drawScope()}else{drawScope();updateInfo()}
+  if(live){if(++liveTick%(histMode==="w"?3:12)===1)drawScope()}else{drawScope();updateInfo()}
   lastMs=performance.now()-t0;
 }
 function schedule(heavy){
@@ -815,6 +815,25 @@ function hsl2rgb(h,s,l){h=((h%360)+360)%360;var c=(1-Math.abs(2*l-1))*s,x=c*(1-M
   if(h<60){r=c;g=x}else if(h<120){r=x;g=c}else if(h<180){g=c;b=x}else if(h<240){g=x;b=c}else if(h<300){r=x;b=c}else{r=c;b=x}
   return [(r+m)*255,(g+m)*255,(b+m)*255]}
 var gridCv=null,FONT="Montserrat,Inter,sans-serif";
+var waveCv=null;
+function drawWave(h,W2,H2){
+  var od=outImg&&outImg.data;if(!od||!W)return;
+  var BX=Math.min(W,300),BY=128,acc=new Uint32Array(BX*BY*3),x,y,c,i,v,ry=Math.max(1,Math.round(N/450000)),nr=0,xb=new Uint16Array(W);
+  for(x=0;x<W;x++)xb[x]=Math.min(BX-1,(x*BX/W)|0);
+  for(y=0;y<H;y+=ry){nr++;i=y*W*4;for(x=0;x<W;x++,i+=4){var bx=xb[x]*BY;acc[(bx+(od[i]>>1))*3]++;acc[(bx+(od[i+1]>>1))*3+1]++;acc[(bx+(od[i+2]>>1))*3+2]++}}
+  var norm=Math.max(1,nr*W/BX*0.03);
+  waveCv=waveCv||document.createElement("canvas");waveCv.width=BX;waveCv.height=BY;
+  var wg=waveCv.getContext("2d"),im=wg.createImageData(BX,BY),o,a;
+  for(y=0;y<BY;y++)for(x=0;x<BX;x++){
+    o=((BY-1-y)*BX+x)*4;
+    for(c=0;c<3;c++){a=acc[(x*BY+y)*3+c];im.data[o+c]=a?Math.min(255,Math.pow(Math.min(1,a/norm),0.5)*255):0}
+    im.data[o+3]=255;
+  }
+  wg.putImageData(im,0,0);
+  h.imageSmoothingEnabled=true;h.globalCompositeOperation="lighter";h.drawImage(waveCv,0,0,W2,H2);h.globalCompositeOperation="source-over";
+  h.strokeStyle="rgba(255,255,255,.18)";h.lineWidth=1.5;
+  for(var q=1;q<4;q++){var gy=q/4*H2;h.beginPath();h.moveTo(0,gy);h.lineTo(W2,gy);h.stroke()}
+}
 function drawScope(){
   if(!px||!sample)return;
   var md=cur(),S=getStats(md.space,md.corr),v=buildSpace(md.space),P=scopePts(md,S,v),ns=P.phi.length,k;
@@ -863,6 +882,8 @@ function drawScope(){
     h.beginPath();for(i=0;i<bins;i++){var yy=H2-4-(sm[i]/(mxh||1))*(H2-18);if(i===0)h.moveTo((i+0.5)/bins*W2,yy);else h.lineTo((i+0.5)/bins*W2,yy)}
     h.strokeStyle=lg;h.lineWidth=3.5;h.stroke();
     h.strokeStyle="#fff";h.lineWidth=3;h.beginPath();h.moveTo(W2/2,0);h.lineTo(W2/2,H2);h.stroke();
+  }else if(histMode==="w"){
+    drawWave(h,W2,H2);
   }else if(rgbHist){
     var arrs=[rgbHist.r,rgbHist.g,rgbHist.b],cols=["rgba(255,70,70,.75)","rgba(70,220,100,.75)","rgba(80,130,255,.75)"],mxv=1,z,j;
     for(z=0;z<3;z++){var srt=Array.prototype.slice.call(arrs[z]).sort(function(p,q2){return p-q2});mxv=Math.max(mxv,srt[61])}
@@ -1489,7 +1510,9 @@ function sync(){
   if(sp&&histMode==="a"){histPrev=true;histMode="r"}else if(!sp&&histPrev){histMode="a";histPrev=false}
   $("hmA").disabled=sp;
   $("hmA").setAttribute("aria-pressed",histMode==="a");$("hmR").setAttribute("aria-pressed",histMode==="r");
-  $("hcap").innerHTML=histMode==="a"?"<span>−180°</span><span>eje de referencia θ = 0°</span><span>+180°</span>":"<span>0</span><span>canales R, G y B del resultado</span><span>255</span>";
+  $("hmW").setAttribute("aria-pressed",histMode==="w");
+  $("hcap").innerHTML=histMode==="a"?"<span>−180°</span><span>eje de referencia θ = 0°</span><span>+180°</span>":histMode==="w"?"<span>borde izquierdo</span><span>intensidad 0–255 por columna del resultado</span><span>borde derecho</span>":"<span>0</span><span>canales R, G y B del resultado</span><span>255</span>";
+  $("histT").textContent=histMode==="w"?"Forma de onda":"Histograma";
   $("tagR").textContent="Resultado · "+md.name;
   updateSplit();
   if(px){updateInfo();drawScope()}
@@ -1523,6 +1546,7 @@ $("hueNum").addEventListener("change",function(){sync()});
 $("hueReset").onclick=function(){stopPlay();st.hue=DEF.hue;sync();schedule()};
 $("hmA").onclick=function(){histMode="a";sync()};
 $("hmR").onclick=function(){histMode="r";sync()};
+$("hmW").onclick=function(){histMode="w";sync()};
 $("file").addEventListener("change",function(){if(this.files[0])loadFile(this.files[0]);this.value=""});
 $("fileLbl").addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();$("file").click()}});
 $("resetAll").onclick=function(){
