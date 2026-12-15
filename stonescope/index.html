@@ -415,6 +415,7 @@ img,canvas,svg{-webkit-user-drag:none;user-drag:none}
     <button type="button" class="btn o" id="saveView" hidden><svg class="ic"><use href="#i-down"/></svg>Guardar vista actual</button>
     <button type="button" class="btn o" id="resetAll"><svg class="ic"><use href="#i-reset"/></svg>Restablecer todo</button>
     <label class="chk" style="margin:0"><input type="checkbox" id="mark" checked> Rotular como «imagen realzada» al guardar</label>
+<label class="chk" style="margin:0"><input type="checkbox" id="deblock" checked> Reducir pixelado (suaviza solo el color)</label>
     <p id="msg" role="status"></p>
   </section>
 
@@ -477,7 +478,7 @@ img,canvas,svg{-webkit-user-drag:none;user-drag:none}
 <script>
 (function(){
 "use strict";
-var MAXW=1600,SIGF=0.2;
+var MAXW=window.matchMedia&&matchMedia("(pointer:coarse)").matches?2200:2600,SIGF=0.2,rawPx=null;
 var $=function(id){return document.getElementById(id)};
 
 /* ---------- catálogo de tecnologías ---------- */
@@ -969,6 +970,16 @@ function pano360W(){
   try{var g=document.createElement("canvas").getContext("webgl2")||document.createElement("canvas").getContext("webgl");var m=g&&g.getParameter(g.MAX_TEXTURE_SIZE);if(m)PWV=Math.min(PWV,m)}catch(e){}
   return PWV;
 }
+/* JPEG guarda el color con menos detalle que la luz; el realce amplifica esos bloques. Se suaviza solo el color, el brillo (bordes y trazos) no cambia. */
+function cleanColor(src){
+  var box=$("deblock");if(box&&!box.checked)return src;
+  var r=Math.max(1,Math.round(Math.max(W,H)/2000)),Y=new Float32Array(N),U=new Float32Array(N),V=new Float32Array(N),i,o;
+  for(i=0;i<N;i++){o=i*4;Y[i]=0.299*src[o]+0.587*src[o+1]+0.114*src[o+2];U[i]=src[o+2]-Y[i];V[i]=src[o]-Y[i]}
+  U=boxBlur(boxBlur(U,r),r);V=boxBlur(boxBlur(V,r),r);
+  var d=new Uint8ClampedArray(N*4);
+  for(i=0;i<N;i++){o=i*4;var R=Y[i]+V[i],B=Y[i]+U[i];d[o]=R;d[o+1]=(Y[i]-0.299*R-0.114*B)/0.587;d[o+2]=B;d[o+3]=255}
+  return d;
+}
 function setImage(img,label,sample0,file){
   var sw=img.naturalWidth||img.width,sh=img.naturalHeight||img.height;
   var is360=!sample0&&sw>=1600&&Math.abs(sw/sh-2)<0.06;
@@ -977,7 +988,7 @@ function setImage(img,label,sample0,file){
   W=Math.round(sw*sc);H=Math.round(sh*sc);N=W*H;
   cOrig.width=cOut.width=W;cOrig.height=cOut.height=H;
   if(is360)gO.imageSmoothingQuality="high";
-  gO.drawImage(img,0,0,W,H);px=gO.getImageData(0,0,W,H).data;
+  gO.drawImage(img,0,0,W,H);rawPx=gO.getImageData(0,0,W,H).data;px=cleanColor(rawPx);
   cache={};stats=null;outImg=null;scopeCache={};name=label;isSample=!!sample0;
   statIdx=null;selRect=null;
   pano.avail=is360;pano.file=is360?(file||null):null;
@@ -1606,6 +1617,8 @@ var hd=$("help");
 $("helpBtn").onclick=function(){if(hd.showModal)hd.showModal();else hd.setAttribute("open","")};
 $("helpClose").onclick=function(){if(hd.close)hd.close();else hd.removeAttribute("open")};
 hd.addEventListener("click",function(e){if(e.target===hd)hd.close()});
+
+$("deblock").onchange=function(){if(!rawPx||rawPx.length!==N*4)return;px=cleanColor(rawPx);cache={};stats=null;kmCache=null;locCache=null;scopeCache={};render()};
 
 /* ---------- guardar (resultado procesado, no captura de pantalla) ---------- */
 function infoBar(src,w,h,vwTxt){
