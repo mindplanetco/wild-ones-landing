@@ -534,7 +534,7 @@ var W=0,H=0,N=0,OW=0,OH=0,px=null,cache={},stats=null,sample=null,name="ejemplo"
 var cOrig=$("cOrig"),cOut=$("cOut"),gO=cOrig.getContext("2d",{willReadFrequently:true}),gU=cOut.getContext("2d");
 var pano={avail:false,mode:"sph",file:null,gyro:false,ori:null},sph={ok:false,tried:false,cam:{yaw:0,pitch:0,fov:80,vy:0,vp:0,off:0},dirty:[true,true],split:0},lastP=null,PWV=0;
 var live=false,liveTick=0;
-var histPrev=false,outImg=null,pending=false,statIdx=null,defIdx=null,selRect=null,histMode="r",rgbHist=null,userZoomed=false;
+var histPrev=false,outImg=null,pending=false,lastMs=0,statIdx=null,defIdx=null,selRect=null,histMode="r",rgbHist=null,userZoomed=false;
 function cur(){var t=TECHS[st.tech];for(var i=0;i<t.presets.length;i++)if(t.presets[i].id===st.preset)return t.presets[i];return t.presets[0]}
 
 /* ---------- color ---------- */
@@ -674,6 +674,7 @@ function finish(out,t0){
   for(k=0;k<ns;k+=2){i=sample[k]*4;hr[od[i]>>2]++;hg[od[i+1]>>2]++;hb[od[i+2]>>2]++}
   rgbHist={r:hr,g:hg,b:hb};
   if(live){if(++liveTick%(histMode==="w"?3:12)===1)drawScope()}else{drawScope();updateInfo()}
+  lastMs=performance.now()-t0;
 }
 function schedule(heavy){
   if(pending)return;pending=true;
