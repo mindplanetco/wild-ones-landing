@@ -410,6 +410,8 @@ img,canvas,svg{-webkit-user-drag:none;user-drag:none}
   <video id="cam" playsinline muted autoplay aria-hidden="true" tabindex="-1"></video>
   <div id="menuBack" aria-hidden="true"></div>
   <section class="actions card" id="actions" aria-label="Acciones">
+<style>.pj{grid-column:1/-1;display:flex;flex-direction:column;gap:8px;padding-bottom:12px;border-bottom:1px solid var(--line)}.pj .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pj .btn:disabled{opacity:.45;cursor:default}.pj .btn.arm{background:#b3261e;border-color:#b3261e;color:#fff}.pj .lbl{margin:0}</style>
+<div class="pj" id="pj"><label class="lbl" for="pjSel">Proyecto</label><select id="pjSel"><option value="">Ejemplo (sin guardar)</option></select><button type="button" class="btn o" id="pjNew"><svg class="ic"><use href="#i-plus"/></svg>Nuevo proyecto</button><div class="row"><button type="button" class="btn o" id="pjExp" disabled><svg class="ic"><use href="#i-down"/></svg>Exportar proyecto</button><button type="button" class="btn o" id="pjDel" disabled><span>Borrar proyecto</span></button></div></div>
     <button type="button" class="btn p" id="save"><svg class="ic"><use href="#i-down"/></svg>Guardar PNG</button>
     <button type="button" class="btn o" id="saveHi" hidden><svg class="ic"><use href="#i-down"/></svg>Guardar 360 completa</button>
     <button type="button" class="btn o" id="saveView" hidden><svg class="ic"><use href="#i-down"/></svg>Guardar vista actual</button>
@@ -433,6 +435,8 @@ img,canvas,svg{-webkit-user-drag:none;user-drag:none}
       <li>Usa la cortina para comparar con la original y ajusta con calma la intensidad, el contraste y el croma.</li>
       <li>Guarda el PNG. La imagen original nunca se modifica.</li>
     </ol>
+    <h3>Proyectos</h3>
+    <p>Cada foto que cargas se guarda como un <b>proyecto</b> con sus ajustes, solo en este dispositivo (no se sube a ningún servidor). Desde el menú puedes abrir otro proyecto, crear uno con <b>Nuevo proyecto</b> o quitar el actual con <b>Borrar proyecto</b> (pide una segunda pulsación para confirmar). <b>Exportar proyecto</b> descarga un ZIP: primero la <b>foto original sin tocar</b> (<code>01_original</code>), luego la imagen realzada y un archivo con los ajustes. Si borras los datos del navegador, los proyectos se pierden.</p>
     <h3>Fotos 360</h3>
     <p>Si cargas una foto panorámica 360 completa (formato equirrectangular, proporción 2:1, como la de una cámara Insta360 o Ricoh Theta), Stone Scope abre una <b>esfera navegable</b>: arrastra para girar, usa la rueda o el pellizco para acercar y, en el celular, activa el <b>giroscopio</b> para mirar moviendo el teléfono. La cortina compara original y resultado dentro de la esfera. Con <b>Plana</b> ves la foto entera, y ahí puedes elegir una zona de referencia.</p>
     <p>Para navegar con fluidez el realce se calcula sobre una versión de trabajo de hasta 3072 px de ancho. <b>Guardar 360 completa</b> aplica el mismo ajuste a la foto original en su resolución completa (con Chromatic Separation) y <b>Guardar vista actual</b> guarda lo que estás mirando. En la foto 360 guardada, la marca de «imagen realzada» va al pie (nadir) para no romper el formato.</p>
@@ -1744,6 +1748,186 @@ $("menuBack").onclick=function(){setMenu(false)};
 $("resetAll").addEventListener("click",function(){setMenu(false)});
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&document.body.classList.contains("menu-open"))setMenu(false)});
 if(window.matchMedia){var mq=matchMedia("(max-width:900px)");var mqf=function(){if(!mq.matches)setMenu(false)};if(mq.addEventListener)mq.addEventListener("change",mqf);else if(mq.addListener)mq.addListener(mqf)}
+
+/* ---------- proyectos (guardados solo en este dispositivo) ---------- */
+var PJ={db:null},curP=null,origBlob=null,origNm="",lastJ="",newFlag=false,restoring=false,skipSample=false,boot=false,armT=null;
+try{boot=!!localStorage.getItem("ss-last")}catch(e){}
+skipSample=boot;
+function pjDb(cb){
+  if(PJ.db){cb(PJ.db);return}
+  if(!window.indexedDB){cb(null);return}
+  var r;try{r=indexedDB.open("stonescope",1)}catch(e){cb(null);return}
+  r.onupgradeneeded=function(){var d=r.result;d.createObjectStore("projects",{keyPath:"id"});d.createObjectStore("photos",{keyPath:"id"})};
+  r.onsuccess=function(){PJ.db=r.result;cb(PJ.db)};
+  r.onerror=r.onblocked=function(){cb(null)};
+}
+function idb(stores,mode,fn){
+  return new Promise(function(ok){pjDb(function(db){
+    if(!db){ok(null);return}
+    try{var tx=db.transaction(stores,mode),rq=fn(tx);tx.oncomplete=function(){ok(rq?rq.result:true)};tx.onerror=tx.onabort=function(){ok(null)}}catch(e){ok(null)}
+  })});
+}
+function pjMeta(p){return {id:p.id,name:p.name,created:p.created,updated:p.updated,w:p.w,h:p.h,type:p.type,ext:p.ext,st:p.st}}
+function pjExt(nm,type){
+  var m=/\.([A-Za-z0-9]{2,5})$/.exec(nm||"");if(m)return "."+m[1].toLowerCase();
+  return {"image/jpeg":".jpg","image/png":".png","image/webp":".webp","image/heic":".heic","image/heif":".heif"}[type]||".png";
+}
+function pjDate(t){var d=new Date(t),z=function(n){return (n<10?"0":"")+n};return z(d.getDate())+"/"+z(d.getMonth()+1)+"/"+d.getFullYear()}
+async function pjRefresh(){
+  var l=(await idb("projects","readonly",function(tx){return tx.objectStore("projects").getAll()}))||[];
+  l.sort(function(a,b){return b.updated-a.updated});
+  var sel=$("pjSel");sel.innerHTML="";
+  var o=document.createElement("option");o.value="";o.textContent="Ejemplo (sin guardar)";sel.appendChild(o);
+  l.forEach(function(p){var q=document.createElement("option");q.value=p.id;q.textContent=p.name+" · "+pjDate(p.updated);sel.appendChild(q)});
+  sel.value=curP?curP.id:"";
+  $("pjExp").disabled=$("pjDel").disabled=!curP||!curP.ready;
+  return l;
+}
+function pjDefaults(){
+  stopPlay();clearZone();
+  st.tech="dcs";st.preset="lab";techNote=null;
+  Object.keys(DEF).forEach(function(k){st[k]=DEF[k]});
+  st.cmpOn=true;st.cmp=50;fillPresets();buildX();
+}
+var _setImage=setImage;
+setImage=function(img,label,s0,file){
+  if(s0&&skipSample)return;
+  if(!s0&&newFlag){newFlag=false;pjDefaults()}
+  origBlob=file||null;origNm=(file&&file.name)||"";
+  _setImage(img,label,s0,file);
+  if(restoring)return;
+  if(s0){curP=null;origBlob=null;pjRefresh();return}
+  var p={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:label||"Proyecto",created:Date.now(),updated:Date.now(),w:OW,h:OH,type:"",ext:"",st:JSON.parse(JSON.stringify(st)),ready:false};
+  curP=p;
+  var done=async function(b){
+    if(curP!==p)return;
+    origBlob=b;p.type=b.type||"image/png";p.ext=pjExt(origNm,p.type);
+    var r=await idb(["projects","photos"],"readwrite",function(tx){tx.objectStore("photos").put({id:p.id,blob:b});return tx.objectStore("projects").put(pjMeta(p))});
+    if(curP!==p)return;
+    if(r===null){$("msg").textContent="Este navegador no permite guardar proyectos. Puedes seguir trabajando y usar «Guardar PNG».";return}
+    p.ready=true;lastJ=JSON.stringify(st);
+    try{localStorage.setItem("ss-last",p.id)}catch(e){}
+    pjRefresh();
+  };
+  if(file)done(file);else if(img&&img.toBlob)img.toBlob(function(b){if(b)done(b)},"image/png");
+};
+async function pjOpenProj(id){
+  var meta=await idb("projects","readonly",function(tx){return tx.objectStore("projects").get(id)});
+  var ph=await idb("photos","readonly",function(tx){return tx.objectStore("photos").get(id)});
+  if(!meta||!ph)return false;
+  var ok=await new Promise(function(res){
+    var url=URL.createObjectURL(ph.blob),im=new Image();
+    im.onload=function(){restoring=true;try{origBlob=ph.blob;origNm=meta.name+meta.ext;_setImage(im,meta.name,false,ph.blob)}finally{restoring=false}URL.revokeObjectURL(url);res(true)};
+    im.onerror=function(){URL.revokeObjectURL(url);res(false)};
+    im.src=url;
+  });
+  if(!ok)return false;
+  stopPlay();clearZone();techNote=null;
+  Object.keys(st).forEach(function(k){if(meta.st&&meta.st[k]!==undefined)st[k]=meta.st[k]});
+  meta.ready=true;curP=meta;
+  fillPresets();buildX();sync();schedule(true);fit();
+  lastJ=JSON.stringify(st);
+  try{localStorage.setItem("ss-last",id)}catch(e){}
+  await pjRefresh();
+  return true;
+}
+function pjSample(){
+  skipSample=false;curP=null;origBlob=null;
+  try{localStorage.removeItem("ss-last")}catch(e){}
+  _setImage(makeSample(),"ejemplo",true);
+  pjRefresh();
+}
+async function pjDelete(){
+  var p=curP;if(!p)return;
+  await idb(["projects","photos"],"readwrite",function(tx){tx.objectStore("photos").delete(p.id);return tx.objectStore("projects").delete(p.id)});
+  curP=null;
+  var l=await pjRefresh();
+  if(l.length&&await pjOpenProj(l[0].id)){$("msg").textContent="Proyecto «"+p.name+"» borrado.";return}
+  pjSample();
+  $("msg").textContent="Proyecto «"+p.name+"» borrado.";
+}
+/* ZIP sin compresión (las fotos ya vienen comprimidas) */
+var crcT=null;
+function crc32(u8){
+  if(!crcT){crcT=new Uint32Array(256);for(var n=0;n<256;n++){var c=n;for(var k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;crcT[n]=c>>>0}}
+  var c2=0xFFFFFFFF;for(var i=0;i<u8.length;i++)c2=crcT[(c2^u8[i])&255]^(c2>>>8);return (c2^0xFFFFFFFF)>>>0;
+}
+function makeZip(files){
+  var enc=new TextEncoder(),parts=[],cd=[],off=0,cdl=0,now=new Date();
+  var dt=(now.getHours()<<11)|(now.getMinutes()<<5)|(now.getSeconds()>>1),dd=((now.getFullYear()-1980)<<9)|((now.getMonth()+1)<<5)|now.getDate();
+  files.forEach(function(f){
+    var nb=enc.encode(f.n),crc=crc32(f.d),h=new DataView(new ArrayBuffer(30));
+    h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,0,true);h.setUint16(10,dt,true);h.setUint16(12,dd,true);h.setUint32(14,crc,true);h.setUint32(18,f.d.length,true);h.setUint32(22,f.d.length,true);h.setUint16(26,nb.length,true);h.setUint16(28,0,true);
+    parts.push(h.buffer,nb,f.d);
+    var c=new DataView(new ArrayBuffer(46));
+    c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(10,0,true);c.setUint16(12,dt,true);c.setUint16(14,dd,true);c.setUint32(16,crc,true);c.setUint32(20,f.d.length,true);c.setUint32(24,f.d.length,true);c.setUint16(28,nb.length,true);c.setUint32(42,off,true);
+    cd.push(c.buffer,nb);cdl+=46+nb.length;off+=30+nb.length+f.d.length;
+  });
+  var e=new DataView(new ArrayBuffer(22));
+  e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cdl,true);e.setUint32(16,off,true);
+  return new Blob(parts.concat(cd,[e.buffer]),{type:"application/zip"});
+}
+async function pjExport(){
+  if(!curP||!curP.ready||!px)return;
+  var msg=$("msg"),btn=$("pjExp");btn.disabled=true;msg.textContent="Preparando el proyecto…";
+  try{
+    var ob=origBlob;if(!ob){var ph=await idb("photos","readonly",function(tx){return tx.objectStore("photos").get(curP.id)});ob=ph&&ph.blob}
+    if(!ob)throw new Error("no encuentro la foto original");
+    var safe=(curP.name||"proyecto").replace(/[\\\/:*?"<>|\s]+/g,"_"),md=cur(),cv;
+    if(pano.avail){
+      cv=document.createElement("canvas");cv.width=W;cv.height=H;var g0=cv.getContext("2d");g0.drawImage(cOut,0,0);
+      if($("mark").checked)mark360(g0,W,H);
+    }else cv=infoBar(cOut,W,H);
+    var rb=await new Promise(function(res){cv.toBlob(res,"image/png")});
+    if(!rb)throw new Error("sin memoria");
+    var info={proyecto:curP.name,creado:new Date(curP.created).toISOString(),exportado:new Date().toISOString(),
+      foto_original:{archivo:"01_original"+curP.ext,bytes:ob.size,ancho:OW,alto:OH,tipo:ob.type||curP.type},
+      imagen_realzada:{archivo:"02_realzada_"+fnTag(md)+".png",ancho:rb?cv.width:null,alto:rb?cv.height:null},
+      ajustes:JSON.parse(JSON.stringify(st)),
+      nota:"Herramienta de lectura, no un registro documental. La foto original no se modifica; la imagen realzada es una copia de trabajo."};
+    var enc=new TextEncoder();
+    var files=[
+      {n:"01_original"+curP.ext,d:new Uint8Array(await ob.arrayBuffer())},
+      {n:"02_realzada_"+fnTag(md)+".png",d:new Uint8Array(await rb.arrayBuffer())},
+      {n:"proyecto.json",d:enc.encode(JSON.stringify(info,null,2))}
+    ];
+    await saveBlob(makeZip(files),"proyecto_"+safe+".zip");
+  }catch(e){msg.textContent="No pude exportar el proyecto ("+((e&&e.message)||"error")+").";}
+  btn.disabled=!curP||!curP.ready;
+}
+function pjDisarm(){clearTimeout(armT);armT=null;var b=$("pjDel");b.classList.remove("arm");b.querySelector("span").textContent="Borrar proyecto"}
+$("pjNew").onclick=function(){newFlag=true;setMenu(false);$("file").click()};
+$("file").addEventListener("cancel",function(){newFlag=false});
+$("pjSel").onchange=async function(){
+  var id=this.value;pjDisarm();
+  if(!id){pjSample();return}
+  if(curP&&curP.id===id)return;
+  $("msg").textContent="Abriendo proyecto…";
+  var ok=await pjOpenProj(id);
+  $("msg").textContent=ok?"Proyecto abierto.":"No pude abrir ese proyecto.";
+  if(!ok)pjRefresh();
+};
+$("pjExp").onclick=pjExport;
+$("pjDel").onclick=function(){
+  if(!curP)return;
+  var b=this;
+  if(!armT){b.classList.add("arm");b.querySelector("span").textContent="Toca otra vez para borrar";armT=setTimeout(pjDisarm,4000);return}
+  pjDisarm();pjDelete();
+};
+setInterval(function(){
+  if(!curP||!curP.ready||restoring)return;
+  var j=JSON.stringify(st);if(j===lastJ)return;
+  lastJ=j;curP.st=JSON.parse(j);curP.updated=Date.now();
+  idb("projects","readwrite",function(tx){return tx.objectStore("projects").put(pjMeta(curP))});
+},1500);
+setTimeout(async function(){
+  await pjRefresh();
+  if(boot){
+    var id=null;try{id=localStorage.getItem("ss-last")}catch(e){}
+    var ok=id?await pjOpenProj(id):false;
+    if(!ok){skipSample=false;pjSample()}
+  }
+},0);
 
 /* ---------- arranque ---------- */
 buildTechs();buildSliders();buildViews();fillPresets();buildX();sync();
