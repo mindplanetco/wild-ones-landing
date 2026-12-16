@@ -464,7 +464,6 @@ img,canvas,svg{-webkit-user-drag:none;user-drag:none}
       <tr><td>Experimental</td><td>Relieve aparente</td><td>L* como altura, luz rasante simulada</td><td>Experimental: no mide relieve real</td></tr>
       <tr><td></td><td>Anomalía cromática</td><td>CIE L*a*b*, distancia de Mahalanobis</td><td>Experimental: usa la zona de referencia</td></tr>
       <tr><td></td><td>Revelado</td><td>CIE L*a*b*, filtro guiado</td><td>Experimental: limpia ruido sin halos y resalta el pigmento</td></tr>
-      <tr><td></td><td>Contraste local extremo</td><td>RGB normalizado por entorno</td><td>Experimental: puede crear halos y colores falsos</td></tr>
       <tr><td></td><td>Chroma por correlación · RGB</td><td>RGB, matriz de correlación</td><td>Experimental, sin validar en arte rupestre</td></tr>
       <tr><td></td><td>Chroma por correlación · L*a*b*</td><td>CIE L*a*b*, matriz de correlación</td><td>Experimental, sin validar en arte rupestre</td></tr>
     </table>
@@ -523,10 +522,6 @@ var TECHS={
              {label:"Color del pigmento",tech:"×",min:0,max:8,step:0.1,def:5,fmt:function(v){return v.toFixed(1)+"×"},hint:"Cuánto se amplifica la diferencia de color con la roca de alrededor."},
              {label:"Escala del entorno",tech:"px",min:10,max:120,step:1,def:40,fmt:function(v){return Math.round(v)+" px"},hint:"Tamaño de la zona con la que se compara. Más grande: figuras grandes."},
              {label:"Limpieza de ruido",tech:"nivel",min:0,max:4,step:1,def:2,fmt:function(v){return String(Math.round(v))},hint:"0: nada. Más alto: más limpio, sin suavizar los bordes."}]},
-    {id:"loc",kind:"loc",name:"Contraste local extremo",space:"lab",spaceLabel:"RGB normalizado por entorno",uses:{clip:false,tone:true},
-     hint:"Normaliza cada canal por la media y la desviación de su entorno para exagerar el contraste local y compensar la luz desigual. Puede crear halos y colores falsos. Experimental.",
-     params:[{label:"Radio del entorno",tech:"px",min:8,max:150,step:1,def:40,fmt:function(v){return Math.round(v)+" px"},hint:"Tamaño de la zona con la que se compara cada píxel. Más grande: detalles grandes."},
-             {label:"Ganancia local",tech:"×",min:1,max:6,step:0.1,def:2.5,fmt:function(v){return v.toFixed(1)+"×"},hint:"Cuánto se exagera la diferencia con el entorno."}]},
     {id:"xrgb",name:"Chroma por correlación · RGB",space:"rgb",pseudo:true,corr:true,hint:"Igual que Chroma · RGB, pero antes iguala cuánto varía cada color. Da resultados más parejos cuando un solo color domina la foto. Experimental, sin validar sobre arte rupestre."},
     {id:"xlab",name:"Chroma por correlación · L*a*b* falso color",space:"lab",pseudo:true,corr:true,hint:"Igual que Chroma · L*a*b*, pero antes iguala cuánto varía cada color. Da resultados más parejos cuando un solo color domina la foto. Experimental, sin validar sobre arte rupestre."}]}
 };
@@ -700,7 +695,7 @@ function schedule(heavy){
 }
 
 /* ---------- métodos experimentales ---------- */
-var imgId=0,revCache=null,locCache=null,LUT=null;
+var imgId=0,revCache=null,LUT=null;
 function boxBlur(src,r){
   if(r<1)return src;
   var tmp=new Float32Array(N),dst=new Float32Array(N),x,y,i,sum,cnt=2*r+1,add,sub;
@@ -726,7 +721,7 @@ function getLUT(){
 }
 function specialRender(md,od){
   var P=st.x;
-  if(md.kind==="rel")relief(od,P);else if(md.kind==="ano")anomaly(od,P);else if(md.kind==="mx")mxRender(od,P);else if(md.kind==="mxg")mxRender(od,P,true);else if(md.kind==="sep")sepRender(od,P);else if(md.kind==="rev")revRender(od,P);else localRender(od,P);
+  if(md.kind==="rel")relief(od,P);else if(md.kind==="ano")anomaly(od,P);else if(md.kind==="mx")mxRender(od,P);else if(md.kind==="mxg")mxRender(od,P,true);else if(md.kind==="sep")sepRender(od,P);else if(md.kind==="rev")revRender(od,P);
 }
 function relief(od,P){
   var lab=buildSpace("lab"),Lc=new Float32Array(N),i,x,y,r=Math.round(P[2]);
@@ -875,28 +870,6 @@ function mxRender(od,P,gh){
     }
   }
 }
-function localRender(od,P){
-  var R=Math.round(P[0]),g=P[1],key=R+"|"+imgId,ch,i;
-  if(!locCache||locCache.key!==key){
-    var mu=[],sd=[];
-    for(ch=0;ch<3;ch++){
-      var x=new Float32Array(N),x2=new Float32Array(N);
-      for(i=0;i<N;i++){var q=px[i*4+ch]/255;x[i]=q;x2[i]=q*q}
-      var m1=boxBlur(x,R),m2=boxBlur(x2,R),sdv=new Float32Array(N);
-      for(i=0;i<N;i++)sdv[i]=Math.sqrt(Math.max(m2[i]-m1[i]*m1[i],1e-5));
-      mu.push(m1);sd.push(sdv);
-    }
-    locCache={key:key,mu:mu,sd:sd};
-  }
-  for(i=0;i<N;i++){
-    for(ch=0;ch<3;ch++){
-      var y=0.5+g*(px[i*4+ch]/255-locCache.mu[ch][i])/(locCache.sd[ch][i]*6+0.03);
-      od[i*4+ch]=tone(y)*255;
-    }
-    od[i*4+3]=255;
-  }
-}
-
 /* ---------- vectorscopio e histograma ---------- */
 var scopeCache={};
 function scopePts(md,S,v){
@@ -1093,7 +1066,7 @@ function setImage(img,label,sample0,file){
   defIdx=new Uint32Array(Math.ceil(N/5));for(var dq=0;dq<defIdx.length;dq++)defIdx[dq]=dq*5;
   var ns=Math.min(60000,N),stp=N/ns;sample=new Uint32Array(ns);for(var k=0;k<ns;k++)sample[k]=Math.min(N-1,Math.floor(k*stp));
   }
-  imgId++;revCache=null;locCache=null;userZoomed=false;showSel();$("selHint").textContent="Ahora se usa toda la imagen.";
+  imgId++;revCache=null;userZoomed=false;showSel();$("selHint").textContent="Ahora se usa toda la imagen.";
   panoSetup();
   fit();render();sync();
 }
@@ -1714,7 +1687,7 @@ $("helpBtn").onclick=function(){if(hd.showModal)hd.showModal();else hd.setAttrib
 $("helpClose").onclick=function(){if(hd.close)hd.close();else hd.removeAttribute("open")};
 hd.addEventListener("click",function(e){if(e.target===hd)hd.close()});
 
-$("deblock").onchange=function(){if(!rawPx||rawPx.length!==N*4)return;px=cleanColor(rawPx);cache={};stats=null;revCache=null;locCache=null;scopeCache={};render()};
+$("deblock").onchange=function(){if(!rawPx||rawPx.length!==N*4)return;px=cleanColor(rawPx);cache={};stats=null;revCache=null;scopeCache={};render()};
 
 /* ---------- guardar (resultado procesado, no captura de pantalla) ---------- */
 function infoBar(src,w,h,vwTxt){
@@ -2030,7 +2003,7 @@ buildTechs();buildSliders();buildViews();fillPresets();buildX();sync();
 })();
 /* ---------- diseño linterna: capa sobre el motor de Stone Scope ---------- */
 (function(){
-var M=[["exp","mx","Matriz local"],["exp","mxg","Matriz local · 2ª pasada"],["exp","sep","Separar pintura"],["exp","ano","Anomalía Mahalanobis"],["dcs","rgb","Decorr. RGB"],["dcs","yuvc","Decorr. YCbCr"],["exp","loc","Contraste local"],["dcs","lab","Decorr. L*a*b* falso color"],["dcs","yuvp","Decorr. YCbCr falso color"],["exp","rel","Relieve aparente"],["exp","rev","Revelado"],["exp","xrgb","Decorr. correl. RGB"],["exp","xlab","Decorr. correl. L*a*b*"]];
+var M=[["exp","mx","Matriz local"],["exp","mxg","Matriz local · 2ª pasada"],["exp","sep","Separar pintura"],["exp","ano","Anomalía Mahalanobis"],["dcs","rgb","Decorr. RGB"],["dcs","yuvc","Decorr. YCbCr"],["dcs","lab","Decorr. L*a*b* falso color"],["dcs","yuvp","Decorr. YCbCr falso color"],["exp","rel","Relieve aparente"],["exp","rev","Revelado"],["exp","xrgb","Decorr. correl. RGB"],["exp","xlab","Decorr. correl. L*a*b*"]];
 var minS={lvProj:innerWidth<1000},isWide=function(){return innerWidth>=700&&innerHeight>=480},wide=isWide(),recCap=null,rzT=null;
 addEventListener("resize",function(){clearTimeout(rzT);rzT=setTimeout(function(){if(isWide()!==wide)location.reload()},500)});
 var GR=[[0,0],[3,2],[4,3],[6,4],[8,6]],u={gi:0,gv:true,gp:false,menu:false,all:false,fill:true,adj:false,proj:false,x:.52,y:.4,r:0,z:1,px:.5,py:.5,thumbs:{}};
@@ -2139,7 +2112,7 @@ function thumbs(){
   }finally{
     W=keep.W;H=keep.H;N=keep.N;px=keep.px;sample=keep.sample;defIdx=keep.defIdx;cache=keep.cache;stats=keep.stats;statIdx=keep.statIdx;
     st.tech=keep.tech;st.preset=keep.preset;st.x=keep.x;st.view=keep.view;st.hue=keep.hue;pano.avail=keep.pano;
-    cOut.width=W;cOut.height=H;outImg=null;scopeCache={};imgId++;revCache=null;locCache=null;
+    cOut.width=W;cOut.height=H;outImg=null;scopeCache={};imgId++;revCache=null;
     render();sync();strip();
   }
 }
@@ -2354,7 +2327,7 @@ var HC=document.createElement("style");HC.textContent=
 "#lvHelp .tec{display:grid;grid-template-columns:92px 1fr;gap:16px;align-items:center;margin-bottom:18px}#lvHelp .tec img{width:92px;height:92px;object-fit:cover;border-radius:20px;background:#222}#lvHelp .tec p{font-size:13px;line-height:1.5}"+
 "#lvHelp footer{padding:64px 22px calc(env(safe-area-inset-bottom,0px) + 40px);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#777}";
 document.head.appendChild(HC);
-var TXT=["Una matriz de decorrelación distinta para cada zona de la foto, con el detalle y los bordes originales intactos.","La misma matriz local, pero calculada sin la pintura más fuerte, para que lo muy tenue de debajo o del lado de un repintado se estire más.","Separa la pintura (blanca) del liquen y de la mancha, en blanco y negro y con bordes nítidos. Cambia la vista para ver el liquen o la mancha por separado.","Destaca lo que se sale del color normal de la roca.","La separación clásica de color. Buen punto de partida para rojos.","Separa la luz del color. Útil con sombras desiguales.","Exagera las diferencias pequeñas entre zonas vecinas. Puede crear halos.","Color según cómo percibe el ojo, en falso color.","Luz y color separados, en falso color.","Simula luz rasante a partir del brillo. No mide el relieve.","Agrupa colores parecidos. Un grupo no identifica un pigmento.","Variante experimental por correlación, sin validar en arte rupestre.","Variante experimental por correlación en L*a*b*, sin validar."];
+var TXT=["Una matriz de decorrelación distinta para cada zona de la foto, con el detalle y los bordes originales intactos.","La misma matriz local, pero calculada sin la pintura más fuerte, para que lo muy tenue de debajo o del lado de un repintado se estire más.","Separa la pintura (blanca) del liquen y de la mancha, en blanco y negro y con bordes nítidos. Cambia la vista para ver el liquen o la mancha por separado.","Destaca lo que se sale del color normal de la roca.","La separación clásica de color. Buen punto de partida para rojos.","Separa la luz del color. Útil con sombras desiguales.","Color según cómo percibe el ojo, en falso color.","Luz y color separados, en falso color.","Simula luz rasante a partir del brillo. No mide el relieve.","Aclara la roca y exagera solo el exceso de color de la pintura, sin halos ni ruido.","Variante experimental por correlación, sin validar en arte rupestre.","Variante experimental por correlación en L*a*b*, sin validar."];
 function guide(){
   var h=q("#lvHelp");if(!h){h=document.createElement("div");h.id="lvHelp";lv.appendChild(h)}
   var step=function(n,t,d){return '<div class="step"><i>'+n+'</i><div><h3>'+t+'</h3><p>'+d+'</p></div></div>'},
@@ -2374,7 +2347,7 @@ function guide(){
     g("Mover la foto","Un dedo, fuera del círculo.")+g("Acercar","Dos dedos sobre la foto.")+g("Mover la linterna","Un dedo, dentro del círculo.")+g("Cambiar su tamaño","Dos dedos, dentro del círculo.")+g("Girar los grados","Arrastra el borde.")+g("Volver","Doble toque fuera del círculo.")+
   '</div></section>'+
   '<div class="quote"><div class="k">Antes de sacar conclusiones</div><h2>Realzar no es inventar.</h2><p>Stone Scope amplifica diferencias de color que ya están en la foto. El resultado es una imagen realzada, no una prueba: compárala siempre con la original y con lo que ves en el sitio. Tampoco atraviesa una capa de pintura opaca.</p></div>'+
-  '<section><div class="k">Tecnologías</div><h2>Trece maneras de mirar</h2>'+M.map(function(m,i){return '<div class="tec"><img alt="" '+(u.thumbs[i]?'src="'+u.thumbs[i]+'"':'')+'><div><h3>'+m[2]+'</h3><p>'+TXT[i]+'</p></div></div>'}).join("")+'</section>'+
+  '<section><div class="k">Tecnologías</div><h2>Doce maneras de mirar</h2>'+M.map(function(m,i){return '<div class="tec"><img alt="" '+(u.thumbs[i]?'src="'+u.thumbs[i]+'"':'')+'><div><h3>'+m[2]+'</h3><p>'+TXT[i]+'</p></div></div>'}).join("")+'</section>'+
   '<section><div class="k">En campo</div><h2>Primero, el sitio</h2><p>No toques ni mojes las pinturas. No publiques la ubicación. Conserva la foto original: tómala con la cámara del teléfono, porque la que haces desde la app no queda en Fotos. La foto no se sube a ningún servidor.</p></section>'+
   '<section><div class="k">Método</div><p>Decorrelation Stretch (Gillespie, Kahle y Walker, 1986). DStretch, de Jon Harman, parte del mismo principio. Stone Scope es una implementación propia y no usa su código ni sus matrices.</p></section>'+
   '<footer>Stone Scope 1.1 · Mind Planet · 2026</footer></div>';
@@ -2430,7 +2403,7 @@ function reference(){
     if(L.length<150){toast("Pon la linterna sobre la foto.");return}
     statIdx=Uint32Array.from(L);toast("El realce se calcula con lo que hay en la linterna");
   }
-  stats=null;scopeCache={};revCache=null;locCache=null;render();
+  stats=null;scopeCache={};revCache=null;render();
 }
 async function liveToggle(){
   if(live){camStop();return}
