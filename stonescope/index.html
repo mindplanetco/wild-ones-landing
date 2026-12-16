@@ -499,19 +499,22 @@ var TECHS={
      hint:"Calcula una matriz de decorrelación distinta para cada zona de la foto, así cada parte de la roca se estira con sus propios colores. El detalle fino y los bordes vienen de la foto original, sin suavizar.",
      params:[{label:"Zonas",tech:"por lado",min:1,max:8,step:1,def:3,fmt:function(v){return Math.round(v)+" por lado"},hint:"En cuántas zonas se divide la foto para calcular la matriz. 1 es la matriz global de siempre."},
              {label:"Intensidad del color",tech:"×",min:0.4,max:3,step:0.05,def:1.2,fmt:function(v){return v.toFixed(2)+"×"},hint:"Cuánto se estiran las diferencias de color."},
-             {label:"Detalle fino",tech:"×",min:0,max:2.5,step:0.05,def:1.3,fmt:function(v){return v.toFixed(2)+"×"},hint:"Cuánto se devuelve del detalle y los bordes originales."}]},
+             {label:"Detalle fino",tech:"×",min:0,max:2.5,step:0.05,def:1.3,fmt:function(v){return v.toFixed(2)+"×"},hint:"Cuánto se devuelve del detalle y los bordes originales."},
+             {label:"Proteger bordes",tech:"%",min:0,max:1,step:0.05,def:0,fmt:function(v){return Math.round(v*100)+"%"},hint:"Cu\u00e1nto se respeta el borde original de la pintura. S\u00fabelo si ves un halo alrededor de los trazos."}]},
     {id:"mxg",kind:"mxg",name:"Matriz local en segunda pasada",space:"lab",spaceLabel:"CIE L*a*b*, matriz por zonas sin la pintura fuerte",uses:{clip:false,tone:false},
      hint:"Igual que la matriz local, pero calcula la matriz dejando fuera la pintura más fuerte. Así el color tenue que hay debajo o al lado de un repintado deja de quedar tapado y se estira más.",
      params:[{label:"Zonas",tech:"por lado",min:1,max:8,step:1,def:3,fmt:function(v){return Math.round(v)+" por lado"},hint:"En cuántas zonas se divide la foto para calcular la matriz."},
              {label:"Intensidad del color",tech:"×",min:0.4,max:3,step:0.05,def:1.4,fmt:function(v){return v.toFixed(2)+"×"},hint:"Cuánto se estiran las diferencias de color."},
              {label:"Detalle fino",tech:"×",min:0,max:2.5,step:0.05,def:1.3,fmt:function(v){return v.toFixed(2)+"×"},hint:"Cuánto se devuelve del detalle y los bordes originales."},
-             {label:"Dejar fuera lo fuerte",tech:"%",min:0,max:1,step:0.05,def:0.85,fmt:function(v){return Math.round(v*100)+"%"},hint:"Cuánto se ignora la pintura más marcada al calcular la matriz."}]},
+             {label:"Dejar fuera lo fuerte",tech:"%",min:0,max:1,step:0.05,def:0.85,fmt:function(v){return Math.round(v*100)+"%"},hint:"Cuánto se ignora la pintura más marcada al calcular la matriz."},
+             {label:"Proteger bordes",tech:"%",min:0,max:1,step:0.05,def:0,fmt:function(v){return Math.round(v*100)+"%"},hint:"Cu\u00e1nto se respeta el borde original de la pintura. S\u00fabelo si ves un halo alrededor de los trazos."}]},
     {id:"mxc",kind:"mxc",name:"Matriz local en segunda pasada, corregida",space:"lab",spaceLabel:"CIE L*a*b*, matriz por zonas sin la pintura fuerte, con recorte y tono",uses:{clip:true,tone:true},
      hint:"La segunda pasada con los filtros de correcci\u00f3n puestos: recorte de extremos, contraste y brillo. Los controles de abajo ya act\u00faan sobre esta t\u00e9cnica.",
      params:[{label:"Zonas",tech:"por lado",min:1,max:8,step:1,def:3,fmt:function(v){return Math.round(v)+" por lado"},hint:"En cu\u00e1ntas zonas se divide la foto para calcular la matriz."},
              {label:"Intensidad del color",tech:"\u00d7",min:0.4,max:3,step:0.05,def:1.4,fmt:function(v){return v.toFixed(2)+"\u00d7"},hint:"Cu\u00e1nto se estiran las diferencias de color."},
              {label:"Detalle fino",tech:"\u00d7",min:0,max:2.5,step:0.05,def:1.3,fmt:function(v){return v.toFixed(2)+"\u00d7"},hint:"Cu\u00e1nto se devuelve del detalle y los bordes originales."},
-             {label:"Dejar fuera lo fuerte",tech:"%",min:0,max:1,step:0.05,def:0.85,fmt:function(v){return Math.round(v*100)+"%"},hint:"Cu\u00e1nto se ignora la pintura m\u00e1s marcada al calcular la matriz."}]},
+             {label:"Dejar fuera lo fuerte",tech:"%",min:0,max:1,step:0.05,def:0.85,fmt:function(v){return Math.round(v*100)+"%"},hint:"Cu\u00e1nto se ignora la pintura m\u00e1s marcada al calcular la matriz."},
+             {label:"Proteger bordes",tech:"%",min:0,max:1,step:0.05,def:0.6,fmt:function(v){return Math.round(v*100)+"%"},hint:"Cu\u00e1nto se respeta el borde original de la pintura. S\u00fabelo si ves un halo alrededor de los trazos."}]},
     {id:"rev",kind:"rev",name:"Revelado (sin halo, sin ruido)",space:"lab",spaceLabel:"CIE L*a*b*, filtro guiado que respeta bordes",uses:{clip:false,tone:false},
      hint:"Limpia el grano sin borrar los bordes, realza el detalle fino sin crear halos y amplifica el color del pigmento frente al color de la roca de su entorno. Parte de la foto real: la roca queda sobria y el pigmento resalta. Experimental.",
      params:[{label:"Detalle fino",tech:"×",min:0.5,max:6,step:0.1,def:2.8,fmt:function(v){return v.toFixed(1)+"×"},hint:"Cuánto se realzan los trazos finos y la textura. Sin halos."},
@@ -781,10 +784,30 @@ function eig3(m){
   }
   return {l:[a[0],a[4],a[8]],v:v};
 }
+var edgeCache=null,mxPre=null;
+function edgeProt(c){
+  if(edgeCache&&edgeCache.key===imgId)return edgeCache.w;
+  var e=new Float32Array(N),ch=[c.L,c.A,c.B],wt=[1,1.5,1.5],x,y,i,k,gx,gy,s,t,n=0,sm=[];
+  for(y=1;y<H-1;y++)for(x=1;x<W-1;x++){
+    i=y*W+x;s=0;
+    for(k=0;k<3;k++){gx=(ch[k][i+1]-ch[k][i-1])*0.5*wt[k];gy=(ch[k][i+W]-ch[k][i-W])*0.5*wt[k];s+=gx*gx+gy*gy}
+    e[i]=Math.sqrt(s);
+  }
+  for(i=0;i<N;i+=7)sm.push(e[i]);
+  sm=Float32Array.from(sm).sort();
+  var T=Math.max(sm[Math.floor(sm.length*0.95)],1e-6),lo=0.3*T,w=new Float32Array(N),tmp=new Float32Array(N),r=3,a,b,m,j;
+  for(i=0;i<N;i++){t=(e[i]-lo)/(T-lo);t=t<0?0:t>1?1:t;w[i]=t*t*(3-2*t)}
+  for(y=0;y<H;y++){a=y*W;for(x=0;x<W;x++){m=0;for(j=Math.max(0,x-r);j<=Math.min(W-1,x+r);j++)if(w[a+j]>m)m=w[a+j];tmp[a+x]=m}}
+  for(x=0;x<W;x++)for(y=0;y<H;y++){m=0;for(j=Math.max(0,y-r);j<=Math.min(H-1,y+r);j++)if(tmp[j*W+x]>m)m=tmp[j*W+x];w[y*W+x]=m}
+  w=boxBlur(w,2);
+  edgeCache={key:imgId,w:w};
+  return w;
+}
 function mxRender(od,P,gh,cor){
   var cols=Math.max(1,Math.round(P[0])),rows=Math.max(1,Math.round(cols*H/W)),k=P[1],dg=P[2],c=revBase(40,2),v=buildSpace("lab"),
-      nt=cols*rows,TM=new Float32Array(nt*12),tx,ty,i,j,l,x,y;
-  var wg=null,wt;
+      nt=cols*rows,TM=new Float32Array(nt*12),tx,ty,i,j,l,x,y,pb=(gh?P[4]:P[3])||0,ew=null;
+  var wg=null,wt,ck=(gh?"g":"m")+"|"+P.join(",");
+  if(cor&&mxPre&&mxPre.v===v&&mxPre.k===ck){od.set(mxPre.d);mxCorrect(od);return}
   if(gh){var sd=redBase(c),ex=P[3];wg=new Float32Array(N);for(i=0;i<N;i++){wt=1-ex/(1+Math.exp(-2*(sd.rp[i]/sd.sr-1.2)));wg[i]=wt<0.02?0.02:wt}}
   for(ty=0;ty<rows;ty++)for(tx=0;tx<cols;tx++){
     var x0=Math.floor(tx*W/cols),x1=Math.floor((tx+1)*W/cols),y0=Math.floor(ty*H/rows),y1=Math.floor((ty+1)*H/rows),
@@ -798,6 +821,7 @@ function mxRender(od,P,gh,cor){
     for(j=0;j<3;j++)for(l=0;l<3;l++)T[j*3+l]=g[0]*e.v[j*3]*e.v[l*3]+g[1]*e.v[j*3+1]*e.v[l*3+1]+g[2]*e.v[j*3+2]*e.v[l*3+2];
     for(j=0;j<9;j++)TM[o+j]=T[j];TM[o+9]=m[0];TM[o+10]=m[1];TM[o+11]=m[2];
   }
+  if(pb>0)ew=edgeProt(c);
   var cx0=new Int32Array(W),cx1=new Int32Array(W),cw=new Float32Array(W),fx;
   for(x=0;x<W;x++){fx=Math.min(cols-1,Math.max(0,(x+0.5)*cols/W-0.5));cx0[x]=Math.floor(fx);cx1[x]=Math.min(cols-1,cx0[x]+1);cw[x]=fx-cx0[x]}
   var M=new Float32Array(12);
@@ -810,11 +834,13 @@ function mxRender(od,P,gh,cor){
       var d0=c.L[i]-M[9],d1=c.A[i]-M[10],d2=c.B[i]-M[11],
           yl=M[9]+M[0]*d0+M[1]*d1+M[2]*d2,ya2=M[10]+M[3]*d0+M[4]*d1+M[5]*d2,yb2=M[11]+M[6]*d0+M[7]*d1+M[8]*d2;
       var Lo=yl+dg*(v[i*3]-c.L[i]),ao=(ya2+0.6*dg*(v[i*3+1]-c.A[i]))*128,bo=(yb2+0.6*dg*(v[i*3+2]-c.B[i]))*128;
+      if(ew){var pw=pb*ew[i];if(pw>0.001){var q0=v[i*3]-M[9],q1=v[i*3+1]-M[10],q2=v[i*3+2]-M[11];
+        Lo+=pw*((M[9]+M[0]*q0+M[1]*q1+M[2]*q2)-Lo);ao+=pw*((M[10]+M[3]*q0+M[4]*q1+M[5]*q2)*128-ao);bo+=pw*((M[11]+M[6]*q0+M[7]*q1+M[8]*q2)*128-bo)}}
       var fy2=((Lo<0?0:Lo>1?1:Lo)*100+16)/116,fx2=fy2+ao/500,fz=fy2-bo/200,X=finv(fx2)*0.95047,Y=finv(fy2),Z=finv(fz)*1.08883;
       o=i*4;od[o]=gam(3.2406*X-1.5372*Y-0.4986*Z);od[o+1]=gam(-0.9689*X+1.8758*Y+0.0415*Z);od[o+2]=gam(0.0557*X-0.2040*Y+1.0570*Z);od[o+3]=255;
     }
   }
-  if(cor)mxCorrect(od);
+  if(cor){mxPre={v:v,k:ck,d:od.slice()};mxCorrect(od)}
 }
 function mxCorrect(od){
   var h=new Uint32Array(256),i,o,y,lo=0,hi=255,s=0,cl=st.clip/100,sc,cn=st.con,bb=st.bri,k;
@@ -1978,7 +2004,7 @@ var css=document.createElement("style");css.textContent=
 "#lvCmp{position:absolute;inset:0;z-index:4;background:#000}#lvCmp img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}#lvCmp .bar{position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);display:flex;gap:12px;align-items:center}#lvCmp input{flex:1;accent-color:#fff}"+
 "#lvToast{position:absolute;left:20px;right:20px;top:45%;text-align:center;font-size:13px;font-weight:700;pointer-events:none}"+
 "#lv #lvAdj{background:none;-webkit-backdrop-filter:none;backdrop-filter:none;gap:0;padding:0 16px}#lvAdj label{flex-direction:row;align-items:center;gap:10px;min-height:34px;flex:none;text-shadow:0 0 3px #000,0 1px 6px #000}#lvAdj label span{width:132px;flex:none;font-size:10px}#lv #lvAdj input[type=range]{flex:1;min-width:0;height:30px;-webkit-appearance:none;appearance:none;background:linear-gradient(rgba(255,255,255,.45),rgba(255,255,255,.45)) center/100% 2px no-repeat}#lvAdj input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;border:2px solid #fff;background:rgba(255,255,255,.12);box-shadow:0 0 4px #000}#lvAdj .lvRow{padding:2px 0;flex:none}#lv #lvAdj button{min-height:30px;background:none;-webkit-backdrop-filter:none;backdrop-filter:none;border:1px solid rgba(255,255,255,.55)}"+
-"#lv.adj #lvStrip,#lv.adj #lvName,#lv.adj #lvHint{display:none}#lv.solo .ui:not(#lvAdj),#lv.solo #lvAdj>*:not(.on){visibility:hidden}"+
+"#lv.adj #lvStrip,#lv.adj #lvName,#lv.adj #lvHint{display:none}#lv.solo .ui:not(#lvAdj),#lv.solo #lvAdj>*:not(.on){visibility:hidden}#lvAdj h4{margin:6px 0 0;font:800 10px Montserrat,-apple-system,sans-serif;letter-spacing:1.6px;color:#fff;opacity:.85;text-shadow:0 0 3px #000,0 1px 6px #000}#lvBusy{position:absolute;left:50%;top:14px;transform:translateX(-50%);padding:7px 16px;border-radius:999px;background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:#fff;font:700 12px Montserrat,-apple-system,sans-serif;letter-spacing:.4px;pointer-events:none;z-index:9}#lvBusy[hidden]{display:none}"+
 "#lv .lvMain{flex-wrap:nowrap;gap:5px;padding-left:6px;padding-right:6px}#lv .lvMain button{padding-left:11px;padding-right:11px;white-space:nowrap;font-size:12px}"+
 "#lv #lvTop{flex-wrap:nowrap;gap:8px;padding-left:14px;padding-right:12px}#lvTop strong{white-space:nowrap}#lv #lvTop button.ico{width:42px;height:42px;min-width:42px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:50%}#lv #lvTop button.ico[hidden]{display:none}"+
 ".lvCard input[type=text],#lv .lvCard textarea{-webkit-touch-callout:default}"+
@@ -2005,7 +2031,7 @@ lv.innerHTML='<canvas id="lvC" aria-label="Foto con linterna de realce"></canvas
 '<div class="ui lvCard" id="lvAdj" hidden></div><div class="ui lvCard" id="lvProj" hidden></div><div class="ui lvCard" id="lvNote" hidden></div><div class="ui lvCard" id="lvRail"></div>'+
 '<div id="lvCmp" hidden></div><div id="lvFull" hidden></div>';
 document.body.appendChild(lv);lv.classList.toggle("wide",wide);if(wide){u.proj=true;u.x=Math.max(.3,Math.min(.7,((280+innerWidth-370)/2)/innerWidth));u.y=.46}
-var phone=matchMedia("(pointer:coarse)").matches,shot=document.createElement("input");shot.type="file";shot.accept="image/*";shot.setAttribute("capture","environment");shot.id="lvShotIn";shot.hidden=true;lv.appendChild(shot);
+var phone=matchMedia("(pointer:coarse)").matches,shot=document.createElement("input");shot.type="file";shot.accept="image/*";shot.setAttribute("capture","environment");shot.id="lvShotIn";shot.hidden=true;lv.appendChild(shot);var busyEl=document.createElement("div");busyEl.id="lvBusy";busyEl.hidden=true;busyEl.textContent="Procesando…";busyEl.setAttribute("role","status");lv.appendChild(busyEl);try{new MutationObserver(function(){busyEl.hidden=$("busy").hidden}).observe($("busy"),{attributes:true,attributeFilter:["hidden"]})}catch(e){}
 shot.onchange=function(){var f=this.files&&this.files[0];if(f)loadFile(f);this.value=""};
 var cv=lv.querySelector("#lvC"),g=cv.getContext("2d"),q=function(s){return lv.querySelector(s)};
 
@@ -2146,10 +2172,20 @@ function adjust(){
   var h=q("#lvAdj");h.hidden=!u.adj;lv.classList.toggle("adj",u.adj);lv.classList.remove("solo");if(!u.adj)return;h.innerHTML="";
   function range(label,src){
     var l=document.createElement("label"),s=document.createElement("span"),r=document.createElement("input");r.type="range";r.min=src.min;r.max=src.max;r.step=src.step||1;r.value=src.value;r.disabled=src.disabled;
-    function t(){var o=src.id==="hue"?Math.round(st.hue)+"°":($("o_"+src.id.slice(3))||{}).textContent;s.textContent=label+(o?" · "+o:"")}t();
-    r.onpointerdown=function(){l.classList.add("on");lv.classList.add("solo")};r.onpointerup=r.onpointercancel=r.onchange=function(){l.classList.remove("on");lv.classList.remove("solo")};
-    r.oninput=function(){src.value=r.value;src.dispatchEvent(new Event("input",{bubbles:true}));t()};l.appendChild(s);l.appendChild(r);h.appendChild(l);
+    var held=false;
+    var isX=src.id.indexOf("xs_")===0,kx=src.id.slice(3);
+    function fm(v){if(isX){var pp=cur().params[+kx];return pp?pp.fmt(parseFloat(v)):""}var it=SL.filter(function(x){return x.k===kx})[0];return it?it.fmt(parseFloat(v)):""}
+    function shown(){return(($(isX?"xo_"+kx:"o_"+kx))||{}).textContent}
+    function t(v){var o=src.id==="hue"?Math.round(st.hue)+"°":(v!==undefined?fm(v):shown());s.textContent=label+(o?" · "+o:"")}t();
+    function rel(){l.classList.remove("on");lv.classList.remove("solo")}
+    function push(){src.value=r.value;src.dispatchEvent(new Event("input",{bubbles:true}))}
+    r.onpointerdown=function(){l.classList.add("on");lv.classList.add("solo")};r.onpointerup=r.onpointercancel=rel;
+    /* con técnicas lentas la foto se recalcula una sola vez, al soltar el control */
+    r.onchange=function(){rel();if(held){held=false;push();t()}};
+    r.oninput=function(){if(src.id!=="hue"&&typeof lastMs==="number"&&lastMs>150){held=true;t(r.value)}else{push();t()}};l.appendChild(s);l.appendChild(r);h.appendChild(l);
   }
+  var md=cur(),sec=function(x){var e=document.createElement("h4");e.textContent=x;return e};
+  if(md.params&&md.params.length){h.appendChild(sec("TÉCNICA"));md.params.forEach(function(p,i){var xs=$("xs_"+i);if(xs)range(p.label,xs)});h.appendChild(sec("IMAGEN"))}
   if(thetaOK()){range("Ángulo θ",$("hue"));var row=document.createElement("div");row.className="lvRow";var a=document.createElement("button");a.textContent=$("play").textContent;a.onclick=function(){$("play").click();a.textContent=$("play").textContent};row.appendChild(a);h.appendChild(row)}
   SL.forEach(function(s){if($("row_"+s.k).hidden||$("sl_"+s.k).disabled)return;range(s.label,$("sl_"+s.k))});
   var d=$("deblock");if(d){var l=document.createElement("label");l.style.flexDirection="row";l.style.gap="8px";var c=document.createElement("input");c.type="checkbox";c.checked=d.checked;c.onchange=function(){d.click()};l.appendChild(c);l.appendChild(document.createTextNode("Reducir pixelado"));h.appendChild(l)}
