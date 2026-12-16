@@ -501,11 +501,11 @@ var TECHS={
      hint:"Mapa de calor de cuánto se aleja cada píxel del color típico de la roca (distancia de Mahalanobis en L*a*b*). Si eliges una zona de referencia, la roca es esa zona; si no, es toda la foto. Experimental.",
      params:[{label:"Peso de la luminosidad",tech:"L*",min:0,max:1,step:0.05,def:0.35,fmt:function(v){return v.toFixed(2)},hint:"0: solo cuenta el color. Más alto: también cuentan las sombras y la claridad."},
              {label:"Suavizado del mapa",tech:"radio",min:0,max:6,step:1,def:1,fmt:function(v){return Math.round(v)+" px"},hint:"Une las manchas pequeñas para ver mejor las figuras."}]},
-    {id:"pig",kind:"pig",name:"Pigmento guiado",space:"lab",spaceLabel:"CIE L*a*b*, discriminante lineal sobre tus muestras",uses:{clip:false,tone:false},
-     hint:"Marcas una muestra de pintura y otra de roca; la app busca la combinación de color que mejor las separa y marca todo lo que se parece a tu pintura. Con cuadrícula, cada cuadrante usa sus propias muestras. El mapa es una probabilidad, no el color original.",
-     params:[{label:"Sensibilidad",tech:"×",min:1,max:8,step:0.1,def:4,fmt:function(v){return v.toFixed(1)+"×"},hint:"Qué tan estricto es el corte entre pintura y roca."},
-             {label:"Limpieza de bordes",tech:"nivel",min:0,max:4,step:1,def:2,fmt:function(v){return String(Math.round(v))},hint:"Alisa el ruido respetando los bordes de los trazos."},
-             {label:"Intensidad del pigmento",tech:"×",min:0.3,max:1,step:0.05,def:0.9,fmt:function(v){return Math.round(v*100)+"%"},hint:"Cuánto se pinta de rojo lo detectado."}]},
+    {id:"sep",kind:"sep",name:"Separar pintura de liquen y mancha",space:"lab",spaceLabel:"CIE L*a*b* contra la roca de alrededor",uses:{clip:false,tone:false},
+     hint:"Compara cada punto con la roca que lo rodea. La pintura es rojiza; el liquen es más claro y verdoso o blanquecino; la mancha es más oscura y sin color. Muestra solo lo que eliges, en blanco y negro y con bordes nítidos.",
+     params:[{label:"Vista",tech:"mapa",min:0,max:3,step:1,def:0,fmt:function(v){return ["Pintura","Liquen","Mancha","Las tres en color"][Math.round(v)]},hint:"Qué se muestra en blanco: la pintura, el liquen o la mancha. La cuarta vista pinta las tres con colores."},
+             {label:"Sensibilidad",tech:"×",min:1,max:8,step:0.1,def:4,fmt:function(v){return v.toFixed(1)+"×"},hint:"Qué tan estricto es el corte. Más alta: separa más duro."},
+             {label:"Nitidez de bordes",tech:"nivel",min:0,max:4,step:1,def:2,fmt:function(v){return String(Math.round(v))},hint:"Afila el borde de cada trazo siguiendo la luz de la foto."}]},
     {id:"rev",kind:"rev",name:"Revelado (sin halo, sin ruido)",space:"lab",spaceLabel:"CIE L*a*b*, filtro guiado que respeta bordes",uses:{clip:false,tone:false},
      hint:"Limpia el grano sin borrar los bordes, realza el detalle fino sin crear halos y amplifica el color del pigmento frente al color de la roca de su entorno. Parte de la foto real: la roca queda sobria y el pigmento resalta. Experimental.",
      params:[{label:"Detalle fino",tech:"×",min:0.5,max:6,step:0.1,def:2.8,fmt:function(v){return v.toFixed(1)+"×"},hint:"Cuánto se realzan los trazos finos y la textura. Sin halos."},
@@ -715,7 +715,7 @@ function getLUT(){
 }
 function specialRender(md,od){
   var P=st.x;
-  if(md.kind==="rel")relief(od,P);else if(md.kind==="ano")anomaly(od,P);else if(md.kind==="pig")pigRender(od,P);else if(md.kind==="rev")revRender(od,P);else localRender(od,P);
+  if(md.kind==="rel")relief(od,P);else if(md.kind==="ano")anomaly(od,P);else if(md.kind==="sep")sepRender(od,P);else if(md.kind==="rev")revRender(od,P);else localRender(od,P);
 }
 function relief(od,P){
   var lab=buildSpace("lab"),Lc=new Float32Array(N),i,x,y,r=Math.round(P[2]);
@@ -756,7 +756,16 @@ function gf(p,I,r,e){
 function finv(t){return t>0.206897?t*t*t:0.128419*(t-0.137931)}
 function gam(c){c=c<0?0:c>1?1:c;return 255*(c<=0.0031308?12.92*c:1.055*Math.pow(c,1/2.4)-0.055)}
 function revRender(od,P){
-  var R=Math.round(P[0]),gd=P[1],gc=P[2],n=Math.round(P[3]),key=R+"|"+n+"|"+imgId,i,v=buildSpace("lab");
+  var R=Math.round(P[0]),gd=P[1],gc=P[2],n=Math.round(P[3]),i,c=revBase(R,n);
+  for(i=0;i<N;i++){
+    var ea=c.A[i]-c.Ab[i],eb=c.B[i]-c.Bb[i],Lo=0.22+0.62*c.Lb[i]+gd*(c.L[i]-c.Lb[i]),ao=(0.7*c.A[i]+gc*(ea>0?ea:0.25*ea))*128,bo=(0.7*c.B[i]+gc*(eb>0?eb:0.25*eb))*128;
+    var fy=((Lo<0?0:Lo>1?1:Lo)*100+16)/116,fx=fy+ao/500,fz=fy-bo/200,X=finv(fx)*0.95047,Y=finv(fy),Z=finv(fz)*1.08883;
+    od[i*4]=gam(3.2406*X-1.5372*Y-0.4986*Z);od[i*4+1]=gam(-0.9689*X+1.8758*Y+0.0415*Z);od[i*4+2]=gam(0.0557*X-0.2040*Y+1.0570*Z);od[i*4+3]=255;
+  }
+}
+var sepCache=null;
+function revBase(R,n){
+  var key=R+"|"+n+"|"+imgId,i,v=buildSpace("lab");
   if(!revCache||revCache.key!==key){
     var L=new Float32Array(N),A=new Float32Array(N),B=new Float32Array(N),e=0.0004*(n+1)*(n+1),r=n+1;
     for(i=0;i<N;i++){L[i]=v[i*3];A[i]=v[i*3+1];B[i]=v[i*3+2]}
@@ -765,88 +774,44 @@ function revRender(od,P){
     var Lb=gf(Ld,Ld,R,0.02),Ab=gf(Ad,G,R,0.05),Bb=gf(Bd,G,R,0.05);
     revCache={key:key,L:Ld,A:Ad,B:Bd,Lb:Lb,Ab:Ab,Bb:Bb};
   }
-  var c=revCache;
-  for(i=0;i<N;i++){
-    var ea=c.A[i]-c.Ab[i],eb=c.B[i]-c.Bb[i],Lo=0.22+0.62*c.Lb[i]+gd*(c.L[i]-c.Lb[i]),ao=(0.7*c.A[i]+gc*(ea>0?ea:0.25*ea))*128,bo=(0.7*c.B[i]+gc*(eb>0?eb:0.25*eb))*128;
-    var fy=((Lo<0?0:Lo>1?1:Lo)*100+16)/116,fx=fy+ao/500,fz=fy-bo/200,X=finv(fx)*0.95047,Y=finv(fy),Z=finv(fz)*1.08883;
-    od[i*4]=gam(3.2406*X-1.5372*Y-0.4986*Z);od[i*4+1]=gam(-0.9689*X+1.8758*Y+0.0415*Z);od[i*4+2]=gam(0.0557*X-0.2040*Y+1.0570*Z);od[i*4+3]=255;
-  }
+  return revCache;
 }
-var pigS={P:[],R:[],W:0,H:0},pigGrid={cols:0,rows:0},denCache=null;
-function denLab(){
-  var key=imgId;
-  if(denCache&&denCache.key===key)return denCache;
-  var v=buildSpace("lab"),L=new Float32Array(N),A=new Float32Array(N),B=new Float32Array(N),i;
-  for(i=0;i<N;i++){L[i]=v[i*3];A[i]=v[i*3+1];B[i]=v[i*3+2]}
-  denCache={key:key,L:gf(L,L,2,0.0016),A:gf(A,L,3,0.0016),B:gf(B,L,3,0.0016)};
-  var mu=[0,0,0],va=[0,0,0],cn=0,dd=denCache;
-  for(i=0;i<N;i+=7){mu[0]+=dd.L[i];mu[1]+=dd.A[i];mu[2]+=dd.B[i];cn++}
-  mu[0]/=cn;mu[1]/=cn;mu[2]/=cn;
-  for(i=0;i<N;i+=7){va[0]+=(dd.L[i]-mu[0])*(dd.L[i]-mu[0]);va[1]+=(dd.A[i]-mu[1])*(dd.A[i]-mu[1]);va[2]+=(dd.B[i]-mu[2])*(dd.B[i]-mu[2])}
-  dd.v=[va[0]/cn,va[1]/cn,va[2]/cn];
-  return denCache;
-}
-function pigStat(list,d){
-  var n=list.length,m=[0,0,0],c=[0,0,0,0,0,0,0,0,0],i,k,f,j,l;
-  for(i=0;i<n;i++){k=list[i];m[0]+=d.L[k];m[1]+=d.A[k];m[2]+=d.B[k]}
-  m[0]/=n;m[1]/=n;m[2]/=n;
-  for(i=0;i<n;i++){k=list[i];f=[d.L[k]-m[0],d.A[k]-m[1],d.B[k]-m[2]];for(j=0;j<3;j++)for(l=0;l<3;l++)c[j*3+l]+=f[j]*f[l]}
-  for(i=0;i<9;i++)c[i]/=n;
-  return {m:m,c:c};
-}
-function pigFit(P,R,d){
-  var f=pigFit1(P,R,d),k;
-  if(!f)return null;
-  for(k=0;k<2;k++){
-    var P2=P.filter(function(j){return pigScore(f,d,j)>0}),R2=R.filter(function(j){return pigScore(f,d,j)<0});
-    if(P2.length<30||R2.length<30)break;
-    var f2=pigFit1(P2,R2,d);if(!f2)break;f=f2;
-  }
-  return f;
-}
-function pigScore(f,d,i){return (f.w[0]*(d.L[i]-f.mid[0])+f.w[1]*(d.A[i]-f.mid[1])+f.w[2]*(d.B[i]-f.mid[2]))/f.sep}
-function pigFit1(P,R,d){
-  var a=pigStat(P,d),b=pigStat(R,d),S=[],i;
-  for(i=0;i<9;i++)S[i]=(a.c[i]+b.c[i])/2+(i%4===0?0.00002+0.5*d.v[i/4]:0);
-  var s0=S[0],s1=S[1],s2=S[2],s3=S[3],s4=S[4],s5=S[5],s6=S[6],s7=S[7],s8=S[8],
-      det=s0*(s4*s8-s5*s7)-s1*(s3*s8-s5*s6)+s2*(s3*s7-s4*s6);
-  if(Math.abs(det)<1e-18)return null;
-  var iv=[(s4*s8-s5*s7),(s2*s7-s1*s8),(s1*s5-s2*s4),(s5*s6-s3*s8),(s0*s8-s2*s6),(s2*s3-s0*s5),(s3*s7-s4*s6),(s1*s6-s0*s7),(s0*s4-s1*s3)],
-      dm=[a.m[0]-b.m[0],a.m[1]-b.m[1],a.m[2]-b.m[2]],w=[0,0,0];
-  for(i=0;i<3;i++)w[i]=(iv[i*3]*dm[0]+iv[i*3+1]*dm[1]+iv[i*3+2]*dm[2])/det;
-  var sep=(w[0]*dm[0]+w[1]*dm[1]+w[2]*dm[2])/2;
-  if(!(sep>1e-9))return null;
-  return {w:w,mid:[(a.m[0]+b.m[0])/2,(a.m[1]+b.m[1])/2,(a.m[2]+b.m[2])/2],sep:sep};
-}
-function pigRender(od,P){
-  var g=P[0],sm=Math.round(P[1]),ink=P[2],i,o,x,y,d=denLab(),ok=pigS.W===W&&pigS.H===H&&pigS.P.length>=30&&pigS.R.length>=30,gfit=null;
-  if(ok)gfit=pigFit(pigS.P,pigS.R,d);
-  if(!gfit){
-    for(i=0;i<N;i++){o=i*4;var gr=d.L[i]*158;od[o]=od[o+1]=od[o+2]=gr;od[o+3]=255}
-    return;
-  }
-  var cols=pigGrid.cols,rows=pigGrid.rows,fits={};
-  if(cols){
-    var cp={},cr={},c;
-    pigS.P.forEach(function(k){c=Math.min(rows-1,((k/W|0)*rows/H)|0)*cols+Math.min(cols-1,((k%W)*cols/W)|0);(cp[c]=cp[c]||[]).push(k)});
-    pigS.R.forEach(function(k){c=Math.min(rows-1,((k/W|0)*rows/H)|0)*cols+Math.min(cols-1,((k%W)*cols/W)|0);(cr[c]=cr[c]||[]).push(k)});
-    for(c in cp)if(cr[c]&&cp[c].length>=40&&cr[c].length>=40)fits[c]=pigFit(cp[c],cr[c],d);
-  }
-  var LUT2=new Float32Array(1025),k2;
-  for(k2=0;k2<=1024;k2++)LUT2[k2]=1/(1+Math.exp(-g*((k2-512)/128)));
-  var p=new Float32Array(N),f,s,idx;
-  for(y=0;y<H;y++){
-    var cy=cols?Math.min(rows-1,(y*rows/H)|0)*cols:0;
-    for(x=0;x<W;x++){
-      i=y*W+x;f=(cols&&fits[cy+Math.min(cols-1,(x*cols/W)|0)])||gfit;
-      s=(f.w[0]*(d.L[i]-f.mid[0])+f.w[1]*(d.A[i]-f.mid[1])+f.w[2]*(d.B[i]-f.mid[2]))/f.sep;
-      idx=Math.round(s*128)+512;p[i]=LUT2[idx<0?0:idx>1024?1024:idx];
+function sepRender(od,P){
+  var view=Math.round(P[0]),g=P[1],es=Math.round(P[2]),c=revBase(40,2),i,o;
+  if(!sepCache||sepCache.key!==imgId){
+    var rp=new Float32Array(N),dl=new Float32Array(N),lp=new Float32Array(N),ea,eb,s1=0,s2=0,s3=0,n=0;
+    for(i=0;i<N;i++){
+      ea=c.A[i]-c.Ab[i];eb=c.B[i]-c.Bb[i];
+      rp[i]=0.82*ea+0.57*eb;lp[i]=-0.57*ea+0.82*eb;dl[i]=c.L[i]-c.Lb[i];
     }
+    for(i=0;i<N;i+=7){s1+=rp[i]*rp[i];s2+=dl[i]*dl[i];s3+=lp[i]*lp[i];n++}
+    sepCache={key:imgId,rp:rp,dl:dl,lp:lp,sr:Math.sqrt(s1/n)+1e-6,sl:Math.sqrt(s2/n)+1e-6,sp:Math.sqrt(s3/n)+1e-6};
   }
-  if(sm>0)p=gf(p,d.L,sm+1,0.001);
+  var d=sepCache,pig=new Float32Array(N),li=new Float32Array(N),st=new Float32Array(N),zr,zl,zp,a,b,sg=function(x){return 1/(1+Math.exp(-x))};
   for(i=0;i<N;i++){
-    o=i*4;var q=p[i]<0?0:p[i]>1?1:p[i],a=ink*q,base=d.L[i]*158,tone=0.55+0.55*d.L[i];
-    od[o]=base*(1-a)+255*tone*a;od[o+1]=base*(1-a)+66*tone*a;od[o+2]=base*(1-a)+44*tone*a;od[o+3]=255;
+    zr=d.rp[i]/d.sr;zl=d.dl[i]/d.sl;zp=d.lp[i]/d.sp;
+    a=sg(0.5*g*(zr-1));pig[i]=a;
+    b=1-a;
+    li[i]=sg(0.5*g*(zl-0.8))*b*(0.5+0.5*sg(2*zp));
+    st[i]=sg(0.5*g*(-zl-0.8))*b;
+  }
+  var k=0.6+0.5*es,LUT3=new Float32Array(1025),q;
+  for(i=0;i<=1024;i++)LUT3[i]=1/(1+Math.exp(-4*((i-512)/512)*k));
+  function crisp(m){
+    if(es>0)m=gf(m,c.L,es,0.0004);
+    var o2=new Float32Array(N),j,t;
+    for(j=0;j<N;j++){t=Math.round((m[j]-0.5)*1024)+512;o2[j]=LUT3[t<0?0:t>1024?1024:t]}
+    return o2;
+  }
+  var mp=crisp(pig),ml=view===1||view===3?crisp(li):null,ms=view===2||view===3?crisp(st):null,v;
+  for(i=0;i<N;i++){
+    o=i*4;
+    if(view===0)v=14+241*mp[i];else if(view===1)v=14+241*ml[i];else if(view===2)v=14+241*ms[i];
+    else{
+      var base=c.L[i]*140,wp=0.95*mp[i],wl=0.85*ml[i],ws=0.85*ms[i],w0=1-Math.min(1,wp+wl+ws);
+      od[o]=base*w0+255*wp+60*wl+70*ws;od[o+1]=base*w0+70*wp+200*wl+130*ws;od[o+2]=base*w0+45*wp+90*wl+255*ws;od[o+3]=255;continue;
+    }
+    od[o]=od[o+1]=od[o+2]=v;od[o+3]=255;
   }
 }
 function localRender(od,P){
@@ -2004,10 +1969,10 @@ buildTechs();buildSliders();buildViews();fillPresets();buildX();sync();
 })();
 /* ---------- diseño linterna: capa sobre el motor de Stone Scope ---------- */
 (function(){
-var M=[["exp","pig","Pigmento guiado"],["exp","ano","Anomalía Mahalanobis"],["dcs","rgb","Decorr. RGB"],["dcs","yuvc","Decorr. YCbCr"],["exp","loc","Contraste local"],["dcs","lab","Decorr. L*a*b* falso color"],["dcs","yuvp","Decorr. YCbCr falso color"],["exp","rel","Relieve aparente"],["exp","rev","Revelado"],["exp","xrgb","Decorr. correl. RGB"],["exp","xlab","Decorr. correl. L*a*b*"]];
+var M=[["exp","sep","Separar pintura"],["exp","ano","Anomalía Mahalanobis"],["dcs","rgb","Decorr. RGB"],["dcs","yuvc","Decorr. YCbCr"],["exp","loc","Contraste local"],["dcs","lab","Decorr. L*a*b* falso color"],["dcs","yuvp","Decorr. YCbCr falso color"],["exp","rel","Relieve aparente"],["exp","rev","Revelado"],["exp","xrgb","Decorr. correl. RGB"],["exp","xlab","Decorr. correl. L*a*b*"]];
 var minS={lvProj:innerWidth<1000},isWide=function(){return innerWidth>=700&&innerHeight>=480},wide=isWide(),recCap=null,rzT=null;
 addEventListener("resize",function(){clearTimeout(rzT);rzT=setTimeout(function(){if(isWide()!==wide)location.reload()},500)});
-var GR=[[0,0],[3,2],[4,3],[6,4],[8,6]],u={gi:0,gv:true,menu:false,all:false,fill:true,adj:false,proj:false,x:.52,y:.4,r:0,z:1,px:.5,py:.5,thumbs:{}};
+var GR=[[0,0],[3,2],[4,3],[6,4],[8,6]],u={gi:0,gv:true,gp:false,menu:false,all:false,fill:true,adj:false,proj:false,x:.52,y:.4,r:0,z:1,px:.5,py:.5,thumbs:{}};
 var css=document.createElement("style");css.textContent=
 "#lv{position:fixed;inset:0;z-index:2000;background:#000;color:#fff;font-family:Montserrat,-apple-system,sans-serif;text-shadow:0 1px 4px rgba(0,0,0,.9);overflow:hidden;-webkit-user-select:none;user-select:none}#lv[hidden],#lv [hidden] {display:none!important}"+
 "#lvC{position:absolute;inset:0;width:100%;height:100%;touch-action:none}#lv.drag .ui{visibility:hidden}"+
@@ -2036,8 +2001,8 @@ var css=document.createElement("style");css.textContent=
 "#lv .lvDock .shut{flex:none;position:relative;width:56px;height:56px;min-height:56px;padding:0;border-radius:50%;background:none;border:3px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,.4)}#lv .lvDock .shut:after{content:\"\";position:absolute;inset:5px;border-radius:50%;background:rgba(255,255,255,.92);transition:transform .12s}#lv .lvDock .shut:active:after{transform:scale(.86)}"+
 "#lv .lvCard button.cx{position:absolute;right:8px;top:8px;z-index:2;width:36px;height:36px;min-height:36px;padding:0;font-size:22px;font-weight:500;line-height:1;background:rgba(255,255,255,.18)}#lvProj label{padding-right:44px}"+
 "@media(min-width:1000px){#lvBot{flex-direction:column}#lvAdj{right:auto;width:300px;left:24px;top:70px;bottom:auto;max-height:70%}#lvProj{left:auto;right:24px;top:70px;width:320px;max-height:62%}#lvNote{left:auto;right:356px;top:70px;width:340px}}";
-css.textContent+="#lvPig{width:min(520px,100%);box-sizing:border-box;display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:22px}#lvPig .pr{display:flex;gap:6px;align-items:center}#lvPig .pr span{flex:none;font:800 9px Montserrat,-apple-system,sans-serif;letter-spacing:1.2px;opacity:.8;margin-right:2px}#lv #lvPig button.on{background:rgba(255,255,255,.85);color:#000;text-shadow:none}#lv #lvPig button[data-a=gset],#lv #lvPig button[data-a=gvis]{min-height:34px;font-size:11px;padding:0 4px}#lv #lvPig button{flex:1;min-height:40px;padding:0 6px;border-radius:12px;font-size:12px;font-weight:700;line-height:1.15;background:rgba(255,255,255,.12)}#lv #lvPig button.w{background:rgba(255,255,255,.85);color:#000;text-shadow:none}#lv .lvDock small{display:block}#lv .lvDock small b{font-weight:900}";
-css.textContent+="#lv .lvCard,#lvMenu,.lvDock,#lvPig{background:linear-gradient(160deg,rgba(255,255,255,.2),rgba(255,255,255,.06) 45%,rgba(20,20,20,.3));-webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%);border:1px solid rgba(255,255,255,.28);box-shadow:0 18px 50px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.35);text-shadow:0 1px 4px rgba(0,0,0,.8)}#lv.wide #lvProj .blk{background:rgba(255,255,255,.1)}"+
+css.textContent+="#lvGrid{width:min(520px,100%);box-sizing:border-box;display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:22px}#lvGrid .pr{display:flex;gap:6px;align-items:center}#lvGrid .pr span{flex:none;font:800 9px Montserrat,-apple-system,sans-serif;letter-spacing:1.2px;opacity:.8;margin-right:2px}#lv #lvGrid button.on{background:rgba(255,255,255,.85);color:#000;text-shadow:none}#lv #lvGrid button[data-a=gset],#lv #lvGrid button[data-a=gvis]{min-height:34px;font-size:11px;padding:0 4px}#lv #lvGrid button{flex:1;min-height:40px;padding:0 6px;border-radius:12px;font-size:12px;font-weight:700;line-height:1.15;background:rgba(255,255,255,.12)}#lv #lvGrid button.w{background:rgba(255,255,255,.85);color:#000;text-shadow:none}#lv .lvDock small{display:block}#lv .lvDock small b{font-weight:900}";
+css.textContent+="#lv .lvCard,#lvMenu,.lvDock,#lvGrid{background:linear-gradient(160deg,rgba(255,255,255,.2),rgba(255,255,255,.06) 45%,rgba(20,20,20,.3));-webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%);border:1px solid rgba(255,255,255,.28);box-shadow:0 18px 50px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.35);text-shadow:0 1px 4px rgba(0,0,0,.8)}#lv.wide #lvProj .blk{background:rgba(255,255,255,.1)}"+
 ".grip{flex:none;align-self:center;width:56px;height:8px;margin:-6px 0 2px;border-radius:4px;background:rgba(255,255,255,.55);cursor:grab;touch-action:none;position:relative}.grip:before{content:\"\";position:absolute;inset:-16px -40px}#lv h3{cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}#lv .lvCard button.mn{display:none}#lv.wide .lvCard button.mn{display:block;position:absolute;right:8px;top:6px;z-index:2;width:34px;height:34px;min-height:34px;padding:0;font-size:20px;line-height:1;background:rgba(255,255,255,.18)}#lv .lvCard.min{width:auto!important;left:auto!important;min-height:0;padding:8px 52px 8px 14px;max-height:none;overflow:hidden}#lv .lvCard.min>*:not(h3):not(.mn){display:none}#lv .lvCard.min h3{margin:0}#lvProj,#lvNote{max-height:calc(var(--vh,100vh) - 150px)}#lv.wide #lvProj{max-height:calc(var(--vh,100vh) - 110px)}"+
 "#lvRail{display:none}#lv.wide #lvRail{display:flex;left:20px;top:64px;width:240px;max-height:calc(100% - 150px);gap:2px;padding:12px 10px}#lv.wide #lvRail h3,#lv.wide #lvProj h3{margin:0 0 6px;padding:0 6px;font:800 11px Montserrat,-apple-system,sans-serif;letter-spacing:1.4px;opacity:.85}"+
 "#lv #lvRail button.rl{display:flex;align-items:center;gap:10px;width:100%;min-height:0;padding:5px 6px;border-radius:12px;background:none;-webkit-backdrop-filter:none;backdrop-filter:none;text-align:left;justify-content:flex-start;flex:none}#lvRail .rl img{width:40px;height:40px;border-radius:9px;object-fit:cover;border:3px solid transparent;background:#222;flex:none}#lvRail .rl span{font-size:12px;font-weight:700;line-height:1.2}#lv #lvRail button.rl.on{background:rgba(255,255,255,.16)}#lvRail .rl.on img{border-color:#fff}#lv #lvRail button.aj{margin-top:8px;flex:none}"+
@@ -2048,7 +2013,7 @@ var lv=document.createElement("div");lv.id="lv";
 lv.innerHTML='<canvas id="lvC" aria-label="Foto con linterna de realce"></canvas>'+
 '<div class="ui" id="lvTop"><strong><svg viewBox="0 0 2158 2194" width="22" height="22" aria-hidden="true" style="vertical-align:-5px;margin-right:7px;filter:drop-shadow(0 1px 3px #000)"><path fill="#fff" d="M2068 1107L2038 1059L1998 1008L1951 959L1906 920L1862 887L1777 838L1677 797L1593 777L1528 768L927 767L916 771L894 788L886 808L886 821L891 838L903 852L997 907L1190 1034L1340 1126L1390 1161L1497 1224L1518 1240L1549 1272L1570 1303L1588 1340L1599 1373L1605 1413L1606 1452L1599 1496L1581 1547L1569 1569L1530 1619L1505 1643L1474 1665L1416 1695L1390 1704L1337 1715L396 1718L364 1758L184 2009L139 2077L67 2176L63 2189L67 2192L110 2193L1376 2192L1464 2182L1592 2154L1675 2123L1759 2082L1822 2043L1890 1992L1940 1945L1989 1891L2037 1826L2077 1759L2108 1692L2129 1634L2148 1551L2156 1479L2157 1414L2149 1335L2139 1284L2117 1212L2088 1145ZM2033 5L2030 2L1968 0L775 3L702 10L586 36L492 68L409 108L329 157L276 198L223 246L174 299L135 349L95 410L63 472L32 551L13 622L2 690L2 834L12 896L23 941L53 1021L83 1083L114 1131L153 1182L212 1244L257 1282L304 1316L362 1350L433 1383L488 1403L566 1424L653 1435L1202 1434L1233 1424L1249 1408L1257 1385L1257 1373L1252 1356L1237 1337L658 975L633 954L614 933L593 902L572 861L561 826L555 787L555 750L560 706L572 664L582 642L602 610L627 580L649 558L681 534L733 506L789 488L854 478L1650 479L1690 476L1700 467L1971 92L2030 15Z"/></svg>Stone Scope<small style="font-size:10px;opacity:.75;margin-left:6px">1.1</small></strong><button class="ico" data-a="cam" aria-label="Cámara"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button><button class="ico" data-a="guardar" aria-label="Guardar"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></button><button class="ico" data-a="ayuda" aria-label="Ayuda"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 9a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.2-1.5 2.4M12 18h.01"/></svg></button></div>'+
 '<div id="lvToast" role="status"></div>'+
-'<div class="ui" id="lvBot"><div id="lvMenu" hidden><div id="lvStrip"></div><div><h4>VISTA</h4><div class="mg"><button data-a="all"></button><button data-a="fill"></button><button data-a="vivo"></button></div></div><div><h4>FOTO</h4><div class="mg"><button class="w" data-a="foto">Cargar foto</button><button data-a="original">Guardar original</button></div></div><div><h4>ESTUDIO</h4><div class="mg"><button data-a="adj">Ajustes</button><button data-a="proj"></button><button data-a="ref"></button><button data-a="grid"></button></div></div><div id="lvHint"></div></div><div id="lvPig" hidden><div class="pr"><button data-a="pigP"></button><button data-a="pigR"></button><button data-a="pigX">Borrar muestras</button></div><div class="pr"><span>CUADRÍCULA</span><button data-a="gset" data-g="0">Apagada</button><button data-a="gset" data-g="1">3×2</button><button data-a="gset" data-g="2">4×3</button><button data-a="gset" data-g="3">6×4</button><button data-a="gset" data-g="4">8×6</button><button data-a="gvis"></button></div></div><div class="lvDock"><button class="burger" data-a="menu" aria-label="Menú" aria-expanded="false"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div id="lvName"></div><button class="shut" data-a="capturar" aria-label="Capturar"></button></div></div>'+
+'<div class="ui" id="lvBot"><div id="lvMenu" hidden><div id="lvStrip"></div><div><h4>VISTA</h4><div class="mg"><button data-a="all"></button><button data-a="fill"></button><button data-a="vivo"></button></div></div><div><h4>FOTO</h4><div class="mg"><button class="w" data-a="foto">Cargar foto</button><button data-a="original">Guardar original</button></div></div><div><h4>ESTUDIO</h4><div class="mg"><button data-a="adj">Ajustes</button><button data-a="proj"></button><button data-a="ref"></button><button data-a="grid"></button></div></div><div id="lvHint"></div></div><div id="lvGrid" hidden><div class="pr"><span>CUADRÍCULA</span><button data-a="gset" data-g="0">Apagada</button><button data-a="gset" data-g="1">3×2</button><button data-a="gset" data-g="2">4×3</button><button data-a="gset" data-g="3">6×4</button><button data-a="gset" data-g="4">8×6</button><button data-a="gvis"></button></div></div><div class="lvDock"><button class="burger" data-a="menu" aria-label="Menú" aria-expanded="false"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div id="lvName"></div><button class="shut" data-a="capturar" aria-label="Capturar"></button></div></div>'+
 '<div class="ui lvCard" id="lvAdj" hidden></div><div class="ui lvCard" id="lvProj" hidden></div><div class="ui lvCard" id="lvNote" hidden></div><div class="ui lvCard" id="lvRail"></div>'+
 '<div id="lvCmp" hidden></div><div id="lvFull" hidden></div>';
 document.body.appendChild(lv);lv.classList.toggle("wide",wide);if(wide){u.proj=true;u.x=Math.max(.3,Math.min(.7,((280+innerWidth-370)/2)/innerWidth));u.y=.46}
@@ -2073,8 +2038,8 @@ function labels(){
   q('[data-a="ref"]').textContent=statIdx?"Quitar referencia":"Referencia: linterna";
   q('[data-a="original"]').hidden=!lastFile;
   q("#lvName").innerHTML="<small id=\"lvSm\">TÉCNICA</small>"+fullName().replace(/</g,"&lt;");smTxt="";
-  var pg=st.preset==="pig";q("#lvPig").hidden=!pg;q('[data-a="pigP"]').textContent="Esto es pintura ("+(pigS.np||0)+")";q('[data-a="pigR"]').textContent="Esto es roca ("+(pigS.nr||0)+")";
-  q('[data-a="grid"]').textContent=u.gi?"Cuadrícula: "+GR[u.gi][0]+"×"+GR[u.gi][1]:"Cuadrícula: apagada";[].forEach.call(document.querySelectorAll("#lvPig [data-a=gset]"),function(b){b.classList.toggle("on",+b.dataset.g===u.gi)});var gv=q('[data-a="gvis"]');gv.textContent=u.gv?"Ocultar líneas":"Mostrar líneas";gv.disabled=!u.gi;gv.style.opacity=u.gi?1:.4;pigGrid.cols=GR[u.gi][0];pigGrid.rows=GR[u.gi][1];
+  q("#lvGrid").hidden=!u.gp;
+  q('[data-a="grid"]').textContent=u.gi?"Cuadrícula: "+GR[u.gi][0]+"×"+GR[u.gi][1]:"Cuadrícula: apagada";[].forEach.call(document.querySelectorAll("#lvGrid [data-a=gset]"),function(b){b.classList.toggle("on",+b.dataset.g===u.gi)});var gv=q('[data-a="gvis"]');gv.textContent=u.gv?"Ocultar líneas":"Mostrar líneas";gv.disabled=!u.gi;gv.style.opacity=u.gi?1:.4;
   q("#lvHint").textContent=u.all?"":("ontouchstart" in window?"Fuera: mover foto · Dos dedos: zoom · Dentro: linterna":"Arrastra la foto o la linterna · Rueda: zoom o tamaño");
   var i=idx();[].forEach.call(q("#lvStrip").children,function(b,k){b.className=k===i?"on":""});[].forEach.call(document.querySelectorAll("#lvRail .rl"),function(b,k){b.classList.toggle("on",k===i)});
 }
@@ -2137,7 +2102,6 @@ function paint(){
   var x=u.x*VW,y=u.y*VH,r=u.r,cn=cellName();drawGrid(R,cn);
   g.save();g.beginPath();g.arc(x,y,r,0,7);g.clip();g.drawImage(cOut,R.x,R.y,R.w,R.h);g.restore();
   g.lineWidth=2;g.strokeStyle="#fff";g.beginPath();g.arc(x,y,r,0,7);g.stroke();
-  if(st.preset==="pig"){var pr=Math.max(4,r*.06);g.lineWidth=2;g.strokeStyle="#fff";g.beginPath();g.arc(x,y,pr,0,7);g.stroke();g.strokeStyle="rgba(0,0,0,.6)";g.lineWidth=1;g.beginPath();g.arc(x,y,pr+1.5,0,7);g.stroke()}
   var sm=q("#lvSm"),stx="TÉCNICA"+(cn?" · CUADRANTE "+cn:"");if(sm&&stx!==smTxt){smTxt=stx;sm.textContent=stx}
   if(thetaOK()){
     var a=(st.hue-90)*Math.PI/180;g.fillStyle="#fff";g.beginPath();g.arc(x+r*Math.cos(a),y+r*Math.sin(a),11,0,7);g.fill();
@@ -2228,7 +2192,7 @@ function capture(){
     var bx=lensBox();src=crop(cOut,bx);org=crop(cOrig,bx);sw=sh=bx.o;
   }
   var md=cur(),c=shrink(infoBar(src,sw,sh),1900);
-  var cq=u.all?"":cellName(),a=md.kind==="pig"?"muestras: "+(pigS.np||0)+" pintura · "+(pigS.nr||0)+" roca"+(pigGrid.cols?" · cuadrícula "+pigGrid.cols+"×"+pigGrid.rows:""):md.kind?"experimental":(st.view==="c"?"θ "+Math.round(st.hue)+"° · ":"")+"intensidad "+st.alpha.toFixed(2)+" · contraste "+st.con.toFixed(2)+" · croma "+st.sat.toFixed(2);
+  var cq=u.all?"":cellName(),a=md.kind?"experimental":(st.view==="c"?"θ "+Math.round(st.hue)+"° · ":"")+"intensidad "+st.alpha.toFixed(2)+" · contraste "+st.con.toFixed(2)+" · croma "+st.sat.toFixed(2);
   var cap={id:P.n++,m:M[idx()][2],full:fullName(),a:(cq?"cuadrante "+cq+" · ":"")+a,img:c.toDataURL("image/jpeg",.9),orig:shrink(org,1800).toDataURL("image/jpeg",.92),thumb:shrink(src,140).toDataURL("image/jpeg",.85),q:cq,note:"",voice:null};
   P.caps.push(cap);save();edit=cap;u.proj=false;labels();proj();if(wide)edit=null;else note();toast(num(cap)+" guardada en el proyecto");
 }
@@ -2329,7 +2293,7 @@ var HC=document.createElement("style");HC.textContent=
 "#lvHelp .tec{display:grid;grid-template-columns:92px 1fr;gap:16px;align-items:center;margin-bottom:18px}#lvHelp .tec img{width:92px;height:92px;object-fit:cover;border-radius:20px;background:#222}#lvHelp .tec p{font-size:13px;line-height:1.5}"+
 "#lvHelp footer{padding:64px 22px calc(env(safe-area-inset-bottom,0px) + 40px);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#777}";
 document.head.appendChild(HC);
-var TXT=["Marcas una muestra de pintura y otra de roca; la app marca todo lo que se parece a tu pintura. Con cuadrícula, cada cuadrante usa sus propias muestras.","Destaca lo que se sale del color normal de la roca.","La separación clásica de color. Buen punto de partida para rojos.","Separa la luz del color. Útil con sombras desiguales.","Exagera las diferencias pequeñas entre zonas vecinas. Puede crear halos.","Color según cómo percibe el ojo, en falso color.","Luz y color separados, en falso color.","Simula luz rasante a partir del brillo. No mide el relieve.","Agrupa colores parecidos. Un grupo no identifica un pigmento.","Variante experimental por correlación, sin validar en arte rupestre.","Variante experimental por correlación en L*a*b*, sin validar."];
+var TXT=["Separa la pintura (blanca) del liquen y de la mancha, en blanco y negro y con bordes nítidos. Cambia la vista para ver el liquen o la mancha por separado.","Destaca lo que se sale del color normal de la roca.","La separación clásica de color. Buen punto de partida para rojos.","Separa la luz del color. Útil con sombras desiguales.","Exagera las diferencias pequeñas entre zonas vecinas. Puede crear halos.","Color según cómo percibe el ojo, en falso color.","Luz y color separados, en falso color.","Simula luz rasante a partir del brillo. No mide el relieve.","Agrupa colores parecidos. Un grupo no identifica un pigmento.","Variante experimental por correlación, sin validar en arte rupestre.","Variante experimental por correlación en L*a*b*, sin validar."];
 function guide(){
   var h=q("#lvHelp");if(!h){h=document.createElement("div");h.id="lvHelp";lv.appendChild(h)}
   var step=function(n,t,d){return '<div class="step"><i>'+n+'</i><div><h3>'+t+'</h3><p>'+d+'</p></div></div>'},
@@ -2407,19 +2371,6 @@ function reference(){
   }
   stats=null;scopeCache={};revCache=null;locCache=null;render();
 }
-function pigSample(kind){
-  if(!px||st.preset!=="pig")return;
-  var R=rect(),k=W/R.w,cx=(u.x*VW-R.x)*k,cy=(u.y*VH-R.y)*k,r=kind==="P"?Math.max(4,u.r*.06*k):u.r*k,L=[],x,y,n=0,s=Math.max(1,Math.floor(r*r*3.14/5000));
-  if(cx<0||cy<0||cx>=W||cy>=H){toast("Pon la linterna sobre la foto.");return}
-  for(y=Math.max(0,Math.floor(cy-r));y<Math.min(H,cy+r);y++)for(x=Math.max(0,Math.floor(cx-r));x<Math.min(W,cx+r);x++)if((x-cx)*(x-cx)+(y-cy)*(y-cy)<=r*r&&n++%s===0)L.push(y*W+x);
-  if(L.length<20){toast("Muestra muy pequeña: acerca o agranda la linterna.");return}
-  if(pigS.W!==W||pigS.H!==H)pigS={P:[],R:[],W:W,H:H,np:0,nr:0};
-  var key=kind==="P"?"P":"R",cnt=kind==="P"?"np":"nr";
-  pigS[key]=pigS[key].concat(L);if(pigS[key].length>20000)pigS[key]=pigS[key].slice(-20000);pigS[cnt]=(pigS[cnt]||0)+1;
-  var ok=pigS.P.length>=30&&pigS.R.length>=30;
-  render();toast(kind==="P"?(ok?"Pintura marcada":"Pintura marcada. Ahora marca roca limpia."):(ok?"Roca marcada":"Roca marcada. Ahora marca pintura en el punto."));
-}
-function pigClear(){pigS={P:[],R:[],W:0,H:0,np:0,nr:0};if(px)render();toast("Muestras borradas")}
 async function liveToggle(){
   if(live){camStop();return}
   u.all=false;var ok=await camOpen();
@@ -2446,18 +2397,15 @@ lv.addEventListener("click",function(e){
   else if(a==="fill"){u.fill=!u.fill;u.z=1;u.px=u.py=.5}
   else if(a==="adj"){u.adj=!u.adj;u.proj=false;proj();adjust()}
   else if(a==="proj"){u.proj=!u.proj;u.adj=false;adjust();proj()}
-  else if(a==="pigP")pigSample("P");
-  else if(a==="pigR")pigSample("R");
-  else if(a==="pigX")pigClear();
-  else if(a==="grid"){u.gi=(u.gi+1)%GR.length;u.gv=true;labels();if(st.preset==="pig"&&px)render()}
-  else if(a==="gset"){u.gi=+b.dataset.g;if(u.gi)u.gv=true;labels();if(st.preset==="pig"&&px)render()}
+  else if(a==="grid")u.gp=!u.gp;
+  else if(a==="gset"){u.gi=+b.dataset.g;if(u.gi)u.gv=true}
   else if(a==="gvis")u.gv=!u.gv;
   else if(a==="capturar")capture();
   labels();draw();
 });
 var _finish=finish;finish=function(o,t){_finish(o,t);draw()};
 var _setImage=setImage;setImage=function(img,label,sample0,file){
-  _setImage(img,label,sample0,file);pigS={P:[],R:[],W:0,H:0,np:0,nr:0};denCache=null;if(!live){u.z=1;u.px=u.py=.5}
+  _setImage(img,label,sample0,file);if(!live){u.z=1;u.px=u.py=.5}
   setTimeout(function(){thumbs();labels();draw()},60);
 };
 window.addEventListener("resize",draw);
