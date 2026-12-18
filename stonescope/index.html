@@ -1970,7 +1970,7 @@ buildTechs();buildSliders();buildViews();fillPresets();buildX();sync();
 (function(){
 var preG={};function preDone(k){preG[k]=1;if(preG.db&&preG.img){try{__pre.d()}catch(e){}}}
 setTimeout(function(){try{__pre.d()}catch(e){}},9000);try{__pre.s(1)}catch(e){}
-var M=[["exp","mx","Matriz local"],["exp","mxg","Matriz local · 2ª pasada"],["exp","mxc","Matriz local · 2ª pasada corregida"],["dcs","rgb","Decorr. RGB"],["dcs","yuvc","Decorr. YCbCr"],["dcs","lab","Decorr. L*a*b* falso color"],["dcs","yuvp","Decorr. YCbCr falso color"],["exp","rel","Relieve aparente · experimental"],["exp","xrgb","Decorr. correl. RGB"],["exp","xlab","Decorr. correl. L*a*b*"]];
+var M=[["exp","mx","Matriz local"],["exp","mxg","Matriz local · 2ª pasada"],["exp","mxc","Matriz local · 2ª pasada corregida"],["dcs","yuvc","Decorr. YCbCr"],["dcs","yuvp","Decorr. YCbCr falso color"],["exp","xrgb","Decorr. correl. RGB"],["exp","xlab","Decorr. correl. L*a*b*"],["exp","rel","Relieve aparente · experimental"]];
 var CM=[["lens","Linterna"],["view","Lo que veo"],["cell","Cuadrante"],["all","Toda la foto"]],minS={lvProj:innerWidth<1000},isWide=function(){return innerWidth>=700&&innerHeight>=480},wide=isWide(),rzT=null;
 addEventListener("resize",function(){clearTimeout(rzT);rzT=setTimeout(function(){if(isWide()!==wide)location.reload()},500)});
 var GR=[[0,0],[3,2],[4,3],[6,4],[8,6]],u={gi:0,gv:true,gp:false,menu:false,all:false,fill:true,adj:false,proj:false,x:.52,y:.4,r:0,z:1,px:.5,py:.5,thumbs:{},sh:"c"};try{if(localStorage.getItem("ss_shape")==="q")u.sh="q"}catch(e){}
@@ -2042,7 +2042,8 @@ shot.onchange=function(){var f=this.files&&this.files[0];if(f)loadFile(f);this.v
 var cv=lv.querySelector("#lvC"),g=cv.getContext("2d"),q=function(s){return lv.querySelector(s)};
 
 /* ----- nombres ----- */
-function idx(){for(var i=0;i<M.length;i++)if(M[i][0]===st.tech&&M[i][1]===st.preset)return i;return 3}
+function inM(){for(var i=0;i<M.length;i++)if(M[i][0]===st.tech&&M[i][1]===st.preset)return true;return false}
+function idx(){for(var i=0;i<M.length;i++)if(M[i][0]===st.tech&&M[i][1]===st.preset)return i;return 0}
 var smTxt="";
 var AZ="ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 function colName(i){return i<26?AZ.charAt(i):AZ.charAt(Math.floor(i/26)-1)+AZ.charAt(i%26)}
@@ -2958,7 +2959,7 @@ var HC=document.createElement("style");HC.textContent=
 "#lvHelp .tec{display:grid;grid-template-columns:92px 1fr;gap:16px;align-items:center;margin-bottom:18px}#lvHelp .tec img{width:92px;height:92px;object-fit:cover;border-radius:20px;background:#222}#lvHelp .tec p{font-size:13px;line-height:1.5}"+
 "#lvHelp footer{padding:64px 22px calc(env(safe-area-inset-bottom,0px) + 40px);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#777}";
 document.head.appendChild(HC);
-var TXT=["Una matriz de decorrelación distinta para cada zona de la foto, con el detalle y los bordes originales intactos.","La misma matriz local, pero calculada sin la pintura más fuerte, para que lo muy tenue de debajo o del lado de un repintado se estire más.","La segunda pasada con recorte de extremos, contraste y brillo activos.","La separación clásica de color. Buen punto de partida para rojos.","Separa la luz del color. Útil con sombras desiguales.","Color según cómo percibe el ojo, en falso color.","Luz y color separados, en falso color.","Experimental. Simula luz rasante a partir del brillo. No mide el relieve.","Variante experimental por correlación, sin validar en arte rupestre.","Variante experimental por correlación en L*a*b*, sin validar."];
+var TXT=["Una matriz de decorrelación distinta para cada zona de la foto, con el detalle y los bordes originales intactos.","La misma matriz local, pero calculada sin la pintura más fuerte, para que lo muy tenue de debajo o del lado de un repintado se estire más.","La segunda pasada con recorte de extremos, contraste y brillo activos.","Separa la luz del color. Útil con sombras desiguales.","Luz y color separados, en falso color.","Variante experimental por correlación, sin validar en arte rupestre.","Variante experimental por correlación en L*a*b*, sin validar.","Experimental. Simula luz rasante a partir del brillo. No mide el relieve."];
 function guide(){
   var h=q("#lvHelp");if(!h){h=document.createElement("div");h.id="lvHelp";lv.appendChild(h)}
   var step=function(n,t,d){return '<div class="step"><i>'+n+'</i><div><h3>'+t+'</h3><p>'+d+'</p></div></div>'},
@@ -2978,7 +2979,7 @@ function guide(){
     g("Mover la foto","Un dedo, fuera del círculo.")+g("Acercar","Dos dedos sobre la foto.")+g("Mover la linterna","Un dedo, dentro del círculo.")+g("Cambiar su tamaño","Dos dedos, dentro del círculo.")+g("Girar los grados","Arrastra el borde.")+g("Volver","Doble toque fuera del círculo.")+
   '</div></section>'+
   '<div class="quote"><div class="k">Antes de sacar conclusiones</div><h2>Realzar no es inventar.</h2><p>Stone Scope amplifica diferencias de color que ya están en la foto. El resultado es una imagen realzada, no una prueba: compárala siempre con la original y con lo que ves en el sitio. Tampoco atraviesa una capa de pintura opaca.</p></div>'+
-  '<section><div class="k">Tecnologías</div><h2>Diez maneras de mirar</h2>'+M.map(function(m,i){return '<div class="tec"><img alt="" '+(u.thumbs[i]?'src="'+u.thumbs[i]+'"':'')+'><div><h3>'+m[2]+'</h3><p>'+TXT[i]+'</p></div></div>'}).join("")+'</section>'+
+  '<section><div class="k">Tecnologías</div><h2>Ocho maneras de mirar</h2>'+M.map(function(m,i){return '<div class="tec"><img alt="" '+(u.thumbs[i]?'src="'+u.thumbs[i]+'"':'')+'><div><h3>'+m[2]+'</h3><p>'+TXT[i]+'</p></div></div>'}).join("")+'</section>'+
   '<section><div class="k">En campo</div><h2>Primero, el sitio</h2><p>No toques ni mojes las pinturas. No publiques la ubicación. Conserva la foto original: tómala con la cámara del teléfono, porque la que haces desde la app no queda en Fotos. La foto no se sube a ningún servidor.</p></section>'+
   '<section><div class="k">Método</div><p>Decorrelation Stretch (Gillespie, Kahle y Walker, 1986). DStretch, de Jon Harman, parte del mismo principio. Stone Scope es una implementación propia y no usa su código ni sus matrices.</p></section>'+
   '<footer>Stone Scope 1.1 · Mind Planet · 2026</footer></div>';
@@ -3085,6 +3086,7 @@ var _setImage=setImage;setImage=function(img,label,sample0,file){
   setTimeout(function(){thumbs();labels();draw();roll()},60);var ol=u.onLoad;u.onLoad=null;if(ol)ol();
 };
 window.addEventListener("resize",draw);
+if(!inM())pick(M[0]);var _ra=$("resetAll");if(_ra)_ra.addEventListener("click",function(){setTimeout(function(){if(!inM())pick(M[0])},0)});
 strip();userChip();roll();if(wide)proj();
 /* ventanas de proyecto y nota: se mueven con el agarre de arriba y nunca pasan del alto visible */
 (function(){var vv=window.visualViewport;function fit(){lv.style.setProperty("--vh",(vv?vv.height:innerHeight)+"px")}fit();(vv||window).addEventListener("resize",fit);
