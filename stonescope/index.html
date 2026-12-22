@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es"><head><meta name="ss-build" content="20261221-203116"><script>(function(){if(!/^https?:$/.test(location.protocol))return;var me="20261221-203116";function wipe(){var a=[];try{if(window.caches)a.push(caches.keys().then(function(k){return Promise.all(k.map(function(x){return caches.delete(x)}))}))}catch(e){}try{if(navigator.serviceWorker)a.push(navigator.serviceWorker.getRegistrations().then(function(r){return Promise.all(r.map(function(x){return x.unregister()}))}))}catch(e){}return Promise.all(a).catch(function(){})}fetch("version.txt?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(t){t=(t||"").trim();if(!t||t===me||!/^[0-9-]+$/.test(t))return;var k="ss_reload";try{if(sessionStorage.getItem(k)===t)return;sessionStorage.setItem(k,t)}catch(e){}wipe().then(function(){location.replace(location.pathname+"?v="+t+location.hash)})}).catch(function(){});})();</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Stone Scope · Mind Planet</title><meta name="description" content="Stone Scope, herramienta de lectura para explorar y realzar fotos de arte rupestre. Todo se procesa en tu navegador; la foto no se sube a ningún servidor."><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0b0d11"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Stone Scope"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" type="image/png" href="icon-192.png"><style>[hidden]{display:none!important}</style>
+<html lang="es"><head><meta name="ss-build" content="20261221-230211"><script>(function(){if(!/^https?:$/.test(location.protocol))return;var me="20261221-230211";function wipe(){var a=[];try{if(window.caches)a.push(caches.keys().then(function(k){return Promise.all(k.map(function(x){return caches.delete(x)}))}))}catch(e){}try{if(navigator.serviceWorker)a.push(navigator.serviceWorker.getRegistrations().then(function(r){return Promise.all(r.map(function(x){return x.unregister()}))}))}catch(e){}return Promise.all(a).catch(function(){})}fetch("version.txt?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(t){t=(t||"").trim();if(!t||t===me||!/^[0-9-]+$/.test(t))return;var k="ss_reload";try{if(sessionStorage.getItem(k)===t)return;sessionStorage.setItem(k,t)}catch(e){}wipe().then(function(){location.replace(location.pathname+"?v="+t+location.hash)})}).catch(function(){});})();</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Stone Scope · Mind Planet</title><meta name="description" content="Stone Scope, herramienta de lectura para explorar y realzar fotos de arte rupestre. Todo se procesa en tu navegador; la foto no se sube a ningún servidor."><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0b0d11"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Stone Scope"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" type="image/png" href="icon-192.png"><style>[hidden]{display:none!important}</style>
 
 <meta name="author" content="Mind Planet">
 <meta name="copyright" content="© 2026 Mind Planet. Todos los derechos reservados.">
@@ -3148,35 +3148,8 @@ function legacyCard(){
 function setKeepQuiet(on){keep=!!on;try{localStorage.setItem("ss_keep",on?"1":"0")}catch(e){}if(on){askPersist();flush();saveH()}}
 function startCard(){
   if(started||/sinicio/.test(location.hash))return;started=true;
-  var h=q("#lvFull");h.hidden=false;h.innerHTML="";var has=P.caps.length||P.photos.length,sureDel=false;
-  function draw(){
-    h.innerHTML="";var box=el("div",null,"lvStart");var sx=btn("×",function(){h.hidden=true;u.proj=wide;proj();labels()});sx.setAttribute("aria-label","Cerrar");sx.style.cssText="position:absolute;right:16px;top:calc(env(safe-area-inset-top,0px) + 16px);width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;font-size:26px;line-height:1;padding:0";h.appendChild(sx);
-    box.appendChild(el("h2","Proyecto")).style.margin="0";
-    box.appendChild(el("div","Tus fotos, capturas, notas, fichas y mediciones se quedan en este equipo; no se sube nada a ninguna nube.","tip")).style.cssText="font-size:12px;opacity:.8";
-    box.appendChild(keepRow(draw,true));
-    var i=document.createElement("input");i.type="text";i.maxLength=60;i.placeholder="Nombre del proyecto nuevo (ej. Panel 07)";i.setAttribute("aria-label","Nombre del proyecto nuevo");box.appendChild(i);
-    var r=el("div",null,"lvRow");r.style.flexWrap="wrap";
-    r.appendChild(btn("Crear proyecto nuevo",function(){
-      var nm=i.value.trim();if(has){newProject();has=false}
-      P.name=nm||P.name;if(!P.by)P.by=who();save();h.hidden=true;u.proj=wide;proj();labels();toast("Proyecto «"+P.name+"»");
-    },"w"));
-    r.appendChild(btn("Importar archivo",importPick));box.appendChild(r);
-    if(has){
-      box.appendChild(el("div","O sigue donde lo dejaste:","tip")).style.cssText="font-size:12px;margin-top:6px";
-      var c=el("div",null,"lvRow");c.style.flexWrap="wrap";
-      c.appendChild(btn("Continuar: "+P.name+" · "+P.photos.length+(P.photos.length===1?" foto":" fotos")+" · "+P.caps.length+(P.caps.length===1?" captura":" capturas"),function(){
-        h.hidden=true;u.proj=wide;proj();labels();if(P.photos.length)openPhoto(P.photos[0])},"w"));box.appendChild(c);
-      var d=el("div",null,"lvRow");d.style.flexWrap="wrap";
-      d.appendChild(btn("Biblioteca",libOpen));
-      d.appendChild(btn(sureDel?"¿Seguro? Borrar «"+P.name+"»":"Borrar este proyecto",function(){
-        if(!sureDel){sureDel=true;draw();return}
-        (P.photos||[]).forEach(function(x){phDel(x.id)});P=fresh();curPh=null;reset();has=false;sureDel=false;toast("Proyecto eliminado");draw()},sureDel?"w":""));
-      box.appendChild(d);
-    }else{var d2=el("div",null,"lvRow");d2.appendChild(btn("Biblioteca",libOpen));box.appendChild(d2)}
-    h.appendChild(box);setTimeout(function(){try{i.focus()}catch(e){}},60);
-    i.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();r.firstChild.click()}});
-  }
-  draw();
+  var h=q("#lvFull");h.hidden=true;h.innerHTML="";u.proj=wide;proj();labels();
+  if(keep&&P.photos.length)openPhoto(P.photos[0]);
 }
 function libOpen(){
   var h=q("#lvFull");h.hidden=false;h.innerHTML="";var sureDel=null;
