@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Stone Scope · Mind Planet</title><meta name="description" content="Stone Scope, herramienta de lectura para explorar y realzar fotos de arte rupestre. Todo se procesa en tu navegador; la foto no se sube a ningún servidor."><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0b0d11"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Stone Scope"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" type="image/png" href="icon-192.png"><style>[hidden]{display:none!important}</style>
+<html lang="es"><head><meta name="ss-build" content="20261221-185847"><script>(function(){if(!/^https?:$/.test(location.protocol))return;var me="20261221-185847";function wipe(){var a=[];try{if(window.caches)a.push(caches.keys().then(function(k){return Promise.all(k.map(function(x){return caches.delete(x)}))}))}catch(e){}try{if(navigator.serviceWorker)a.push(navigator.serviceWorker.getRegistrations().then(function(r){return Promise.all(r.map(function(x){return x.unregister()}))}))}catch(e){}return Promise.all(a).catch(function(){})}fetch("version.txt?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(t){t=(t||"").trim();if(!t||t===me||!/^[0-9-]+$/.test(t))return;var k="ss_reload";try{if(sessionStorage.getItem(k)===t)return;sessionStorage.setItem(k,t)}catch(e){}wipe().then(function(){location.replace(location.pathname+"?v="+t+location.hash)})}).catch(function(){});})();</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Stone Scope · Mind Planet</title><meta name="description" content="Stone Scope, herramienta de lectura para explorar y realzar fotos de arte rupestre. Todo se procesa en tu navegador; la foto no se sube a ningún servidor."><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0b0d11"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Stone Scope"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" type="image/png" href="icon-192.png"><style>[hidden]{display:none!important}</style>
 
 <meta name="author" content="Mind Planet">
 <meta name="copyright" content="© 2026 Mind Planet. Todos los derechos reservados.">
@@ -2370,7 +2370,8 @@ function pick(m){
 }
 
 /* ----- miniaturas: el mismo motor sobre una copia pequeña ----- */
-function thumbs(){
+var thT=0;
+function thumbs(only){
   if(!px||live)return;
   var keep={W:W,H:H,N:N,px:px,sample:sample,defIdx:defIdx,cache:cache,stats:stats,outImg:outImg,statIdx:statIdx,tech:st.tech,preset:st.preset,x:st.x,view:st.view,hue:st.hue,pano:pano.avail};
   var sc=170/Math.max(W,H),tw=Math.max(1,Math.round(W*sc)),th=Math.max(1,Math.round(H*sc));
@@ -2380,6 +2381,7 @@ function thumbs(){
     cOut.width=tw;cOut.height=th;outImg=null;
     sample=new Uint32Array(N);defIdx=new Uint32Array(Math.ceil(N/5));for(var k=0;k<N;k++)sample[k]=k;for(k=0;k<defIdx.length;k++)defIdx[k]=k*5;
     M.forEach(function(m,i){
+      if(only&&only.indexOf(i)<0)return;
       st.tech=m[0];st.preset=m[1];var md=cur();st.x=md.params?md.params.map(function(p){return p.def}):[];
       cache={};stats=null;scopeCache={};imgId++;render();u.thumbs[i]=cOut.toDataURL("image/jpeg",.85);
     });
@@ -3276,7 +3278,9 @@ function saveView(){
   render();var b=lensBox();
   infoBar(crop(cOut,b),b.o,b.o).toBlob(function(bl){saveBlob(bl,"realzada_"+name+"_"+fnTag(cur())+".png")},"image/png");
 }
-var lastFile=null,_loadFile=loadFile;loadFile=function(f){lastFile=f;return _loadFile(f)};
+var lastFile=null,_loadFile=loadFile,busyT=0;
+function busy(on,msg){var e=document.getElementById("lvBusy");if(!e){e=document.createElement("div");e.id="lvBusy";e.setAttribute("role","status");e.style.cssText="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2600;padding:14px 22px;border-radius:999px;background:rgba(10,10,10,.82);color:#fff;font:700 13px Montserrat,-apple-system,sans-serif;letter-spacing:.02em;box-shadow:0 6px 28px rgba(0,0,0,.5);pointer-events:none;display:none";document.body.appendChild(e)}clearTimeout(busyT);if(on){e.textContent=msg||"Preparando la foto…";e.style.display="block";busyT=setTimeout(function(){e.style.display="none"},40000)}else e.style.display="none"}
+loadFile=function(f){lastFile=f;busy(true);return _loadFile(f)};
 function saveOriginal(){
   if(!lastFile)return;var url=URL.createObjectURL(lastFile),im=new Image();
   im.onload=function(){
@@ -3342,9 +3346,10 @@ lv.addEventListener("click",function(e){
   labels();draw();
 });
 var _finish=finish;finish=function(o,t){_finish(o,t);draw()};
-var _setImage=setImage;setImage=function(img,label,sample0,file){
+var _setImage=setImage,_inSet=false;setImage=function(img,label,sample0,file){
+  if(!_inSet&&lastFile&&img&&img.tagName==="IMG"&&!sample0&&!live){var a=arguments;busy(true);requestAnimationFrame(function(){setTimeout(function(){_inSet=true;try{setImage.apply(null,a)}finally{_inSet=false}},20)});return}
   _setImage(img,label,sample0,file);preDone("img");curPh=u.pend||null;u.pend=null;u.cal=curPh&&curPh.cal||null;u.cl=null;u.ms=null;u.gs=curPh&&curPh.gs||0;autoShape();u.fo=false;fichaDraw();q("#lvCal").hidden=true;if(!live){u.z=1;u.px=u.py=.5}
-  setTimeout(function(){thumbs();labels();draw();roll()},60);var ol=u.onLoad;u.onLoad=null;if(ol)ol();
+  var ti=++thT;setTimeout(function(){thumbs([0,8,11]);labels();draw();roll();busy(false);setTimeout(function(){if(ti===thT&&!live){var rest=[];M.forEach(function(m,i){if(i!==0&&i!==8&&i!==11)rest.push(i)});thumbs(rest);labels();draw()}},900)},60);var ol=u.onLoad;u.onLoad=null;if(ol)ol();
 };
 window.addEventListener("resize",draw);
 if(!inM())pick(M[0]);var _ra=$("resetAll");if(_ra)_ra.addEventListener("click",function(){setTimeout(function(){if(!inM())pick(M[0])},0)});
