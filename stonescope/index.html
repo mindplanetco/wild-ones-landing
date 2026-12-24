@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es"><head><meta name="ss-build" content="20261221-234424"><script>(function(){if(!/^https?:$/.test(location.protocol))return;var me="20261221-234424";function wipe(){var a=[];try{if(window.caches)a.push(caches.keys().then(function(k){return Promise.all(k.map(function(x){return caches.delete(x)}))}))}catch(e){}try{if(navigator.serviceWorker)a.push(navigator.serviceWorker.getRegistrations().then(function(r){return Promise.all(r.map(function(x){return x.unregister()}))}))}catch(e){}return Promise.all(a).catch(function(){})}fetch("version.txt?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(t){t=(t||"").trim();if(!t||t===me||!/^[0-9-]+$/.test(t))return;var k="ss_reload";try{if(sessionStorage.getItem(k)===t)return;sessionStorage.setItem(k,t)}catch(e){}wipe().then(function(){location.replace(location.pathname+"?v="+t+location.hash)})}).catch(function(){});})();</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Stone Scope · Mind Planet</title><meta name="description" content="Stone Scope, herramienta de lectura para explorar y realzar fotos de arte rupestre. Todo se procesa en tu navegador; la foto no se sube a ningún servidor."><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0b0d11"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Stone Scope"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" type="image/png" href="icon-192.png"><style>[hidden]{display:none!important}</style>
+<html lang="es"><head><meta name="ss-build" content="20261224-134724"><script>(function(){if(!/^https?:$/.test(location.protocol))return;var me="20261224-134724";function wipe(){var a=[];try{if(window.caches)a.push(caches.keys().then(function(k){return Promise.all(k.map(function(x){return caches.delete(x)}))}))}catch(e){}try{if(navigator.serviceWorker)a.push(navigator.serviceWorker.getRegistrations().then(function(r){return Promise.all(r.map(function(x){return x.unregister()}))}))}catch(e){}return Promise.all(a).catch(function(){})}fetch("version.txt?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(t){t=(t||"").trim();if(!t||t===me||!/^[0-9-]+$/.test(t))return;var k="ss_reload";try{if(sessionStorage.getItem(k)===t)return;sessionStorage.setItem(k,t)}catch(e){}wipe().then(function(){location.replace(location.pathname+"?v="+t+location.hash)})}).catch(function(){});})();</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Stone Scope · Mind Planet</title><meta name="description" content="Stone Scope, herramienta de lectura para explorar y realzar fotos de arte rupestre. Todo se procesa en tu navegador; la foto no se sube a ningún servidor."><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0b0d11"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Stone Scope"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" type="image/png" href="icon-192.png"><style>[hidden]{display:none!important}</style>
 
 <meta name="author" content="Mind Planet">
 <meta name="copyright" content="© 2026 Mind Planet. Todos los derechos reservados.">
@@ -2907,6 +2907,57 @@ function roll(){
     x.setAttribute("aria-label","Quitar foto "+ph.n);t.appendChild(x);h.appendChild(t)});
   var a=btn("+ Foto",function(){$("file").click()},"add");a.setAttribute("aria-label","Agregar fotos");h.appendChild(a);
   if(P.photos.length>1)h.appendChild(btn("Comparar",cmpOpen,"cmpb"));
+  if(P.photos.length>1){var lb=btn("Realzar todas",loteGo,"cmpb lote");lb.setAttribute("aria-label","Realzar todas las fotos del carrete y descargar un ZIP");h.appendChild(lb)}
+  rollTab();
+}
+/* el rótulo de las imágenes exportadas usa los mismos nombres que la lista de técnicas */
+var _ib=infoBar;infoBar=function(a,b,c,d){var oc=cur;cur=function(){var m=oc(),i=idx();return M[i]?Object.assign({},m,{name:M[i][2]}):m};try{return _ib(a,b,c,d)}finally{cur=oc}};
+/* ----- carrete plegable ----- */
+var rollShut=false;
+(function(){var s2=document.createElement("style");s2.textContent="#lvRollTg{flex:none;width:58px;height:22px;min-height:0;padding:0;border-radius:11px;border:1px solid rgba(255,255,255,.28);background:rgba(20,20,20,.45);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}#lv #lvRollTg{min-height:0;height:22px;padding:0}#lvRollTg[hidden]{display:none}#lvRoll.shut{display:none}#lv:not(.wide).mnu #lvRollTg{display:none}#lv #lvRoll button.lote{font-size:10px;line-height:1.1}";document.head.appendChild(s2)})();
+function rollTab(){
+  var h=q("#lvRoll");if(!h)return;var g=q("#lvRollTg");
+  if(!g){g=document.createElement("button");g.id="lvRollTg";g.type="button";g.addEventListener("click",function(){rollShut=!rollShut;rollTab()});h.parentNode.insertBefore(g,h)}
+  g.hidden=!P.photos.length;h.classList.toggle("shut",rollShut);
+  g.setAttribute("aria-expanded",String(!rollShut));g.setAttribute("aria-label",rollShut?"Abrir el carrete de fotos":"Cerrar el carrete de fotos");
+  g.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(rollShut?"M6 15l6-6 6 6":"M6 9l6 6 6-6")+'"/></svg>';
+}
+/* ----- lote simple: la técnica actual a todas las fotos del carrete ----- */
+var loteBusy=false;
+function loteGo(){
+  if(loteBusy||live||!P.photos.length)return;
+  var list=P.photos.slice(),back=curPh,F=[],enc=new TextEncoder(),k=0,fails=0,tech=fullName();
+  loteBusy=true;
+  function done(){
+    loteBusy=false;u.onLoad=null;busy(false);
+    if(!F.length){toast("No pude realzar las fotos del carrete.");return}
+    var n=F.length/2;
+    F.unshift({name:"LEEME.txt",data:enc.encode("Stone Scope · Mind Planet\r\nLote de "+n+" foto"+(n>1?"s":"")+" realzada"+(n>1?"s":"")+" con: "+tech+" (intensidad "+st.alpha.toFixed(2)+")\r\n\r\nimagenes/NN_original.jpg  foto original, tal como está en el carrete\r\nimagenes/NN_realzada.png  imagen realzada (lleva el rótulo «imagen realzada»)\r\n\r\nNo hay coordenadas geográficas en ningún archivo: no se revela la ubicación de los paneles, porque más del 90 % de los sitios han sido saqueados.\r\n")});
+    saveBlob(zipMake(F),"lote_"+fileBase()+".zip");
+    toast("Listo: "+n+" foto"+(n>1?"s":"")+" realzada"+(n>1?"s":"")+(fails?" ("+fails+" no se pudo"+(fails>1?"ieron":"")+")":"")+" en el ZIP");
+    if(back&&back!==curPh)openPhoto(back);
+  }
+  function next(){
+    if(k>=list.length){done();return}
+    var ph=list[k++];
+    phGet(ph.id,function(d){
+      if(!d){fails++;next();return}
+      u.onLoad=function(){
+        try{
+          render();var cv=infoBar(cOut,W,H);
+          cv.toBlob(function(bl){
+            if(!bl){fails++;next();return}
+            bl.arrayBuffer().then(function(ab){
+              var nn=String(ph.n).padStart(2,"0");
+              F.push({name:"imagenes/"+nn+"_original.jpg",data:d2b(d)});F.push({name:"imagenes/"+nn+"_realzada.png",data:new Uint8Array(ab)});next()
+            },function(){fails++;next()})
+          },"image/png")
+        }catch(e){fails++;next()}
+      };
+      u.pend=ph;u.own=1;loadFile(d2f(d,ph.name));busy(true,"Realzando "+k+" de "+list.length+"…");
+    });
+  }
+  next();
 }
 $("file").multiple=true;$("file").accept="image/*,.heic,.heif,.tif,.tiff";
 $("file").addEventListener("change",function(e){if(this.files&&this.files.length){e.stopImmediatePropagation();addFiles(this.files)}this.value=""},true);
